@@ -1,4 +1,4 @@
-// The Bonsai Master's Bench v0.4.0 — headless render check.
+// The Bonsai Master's Bench v0.5.0 — headless render check.
 // Captures menu / tree I / mid-shape / win / fail / tree III / VI /
 // VII / IX / XII / portrait / wide and asserts version, menu
 // entries, live system chips, settings, sparse denial, keyboard
@@ -15,7 +15,7 @@ const { page } = game;
 try {
   await game.goto('');
   const version = await page.evaluate(() => window.__bonsai.version);
-  check('hook version 0.4.0', version === '0.4.0', version);
+  check('hook version 0.5.0', version === '0.5.0', version);
   check('menu mode at boot', await page.evaluate(() => window.__bonsai.mode()) === 'menu');
   const menuText = await page.evaluate(() => document.getElementById('menu').innerText);
   check('menu title', menuText.includes('Bonsai'));
@@ -271,6 +271,47 @@ try {
   await page.keyboard.press('p');
   await page.waitForTimeout(200);
   check('P resumes', await page.evaluate(() => window.__bonsai.mode()) === 'playing');
+
+  // M5: Shift+R guard — one press arms, never resets; second confirms.
+  await page.evaluate(() => window.__bonsai.startLevel(12));
+  await page.waitForTimeout(600);
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.waitForTimeout(700);
+  await game.shot(path.join(shots, 'tree12-1280.png'));
+  await page.evaluate(() => window.__bonsai.trimPad(0));
+  await page.waitForTimeout(120);
+  await game.shot(path.join(shots, 'motion-1-trim.png'));
+  await page.waitForTimeout(350);
+  await game.shot(path.join(shots, 'motion-2-feed.png'));
+  await page.waitForTimeout(700);
+  await game.shot(path.join(shots, 'motion-3-settle.png'));
+  check('trim floaters named in motion sequence', await page.evaluate(() =>
+    document.getElementById('readout').textContent.includes('thins')));
+  const fps = await page.evaluate(() => new Promise((resolve) => {
+    let frames = 0; const t0 = performance.now();
+    const tick = () => {
+      frames++;
+      if (performance.now() - t0 < 2500) requestAnimationFrame(tick);
+      else resolve(frames);
+    };
+    requestAnimationFrame(tick);
+  }));
+  check('render loop alive (fps evidence, swiftshader)', fps >= 3, 'frames=' + fps);
+  console.log('  fps evidence: ' + fps + ' frames in 2.5s at 1280x720 (swiftshader)');
+  await page.keyboard.press('Shift+R');
+  await page.waitForTimeout(250);
+  state = await page.evaluate(() => window.__bonsai.state());
+  check('single Shift+R arms only, run intact', state.cuts === 1 &&
+    await page.evaluate(() =>
+      document.getElementById('readout').textContent.includes('again to confirm')),
+    JSON.stringify(state));
+  await page.keyboard.press('Shift+R');
+  await page.waitForTimeout(400);
+  state = await page.evaluate(() => window.__bonsai.state());
+  check('second Shift+R begins anew', state.cuts === 0 && state.tree === 12,
+    JSON.stringify(state));
+  check('root chip names health of max', await page.evaluate(() =>
+    document.getElementById('rule-chips').innerText.includes('health 2 of 6')));
 
   // Portrait + wide sweeps.
   await page.setViewportSize({ width: 760, height: 1100 });

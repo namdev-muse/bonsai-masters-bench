@@ -1,4 +1,4 @@
-// The Bonsai Master's Bench v0.4.0 — pure-sim smoke tests.
+// The Bonsai Master's Bench v0.5.0 — pure-sim smoke tests.
 import {
   VERSION, TREES, SEALED_TREES, SYSTEMS, SYSTEM_WAKES,
   neighboursOf, isBalanced, rankFor, createState, legalTrims,
@@ -14,7 +14,7 @@ function check(name, cond, extra) {
   else { failed++; console.error('  FAIL ' + name + (extra !== undefined ? ' — ' + extra : '')); }
 }
 
-check('version 0.4.0', VERSION === '0.4.0', VERSION);
+check('version 0.5.0', VERSION === '0.5.0', VERSION);
 check('twelve open trees I-XII', TREES.length === 12 &&
   TREES[11].roman === 'XII');
 check('no sealed scroll entries at M4', SEALED_TREES.length === 0);

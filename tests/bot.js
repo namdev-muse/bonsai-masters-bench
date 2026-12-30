@@ -1,4 +1,4 @@
-// The Bonsai Master's Bench v0.4.0 — bot certification.
+// The Bonsai Master's Bench v0.5.0 — bot certification.
 // Solver wins at par rank S on every tree (wire bends and repots
 // included from VII); each live depth system is load-bearing by
 // ablation (solver with the rule off is dearer, cheaper or

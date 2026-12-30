@@ -15,6 +15,8 @@ import { execFile } from 'node:child_process';
 
 export const GAME_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const THREE_URL = 'https://unpkg.com/three@0.160.0/build/three.module.js';
+const ROOM_URL = 'https://unpkg.com/three@0.160.0/examples/jsm/environments/RoomEnvironment.js';
+const ROOM_CACHE = path.join(os.tmpdir(), 'bonsai-room-environment-0.160.0.js');
 const THREE_CACHE = path.join(os.tmpdir(), 'bonsai-masters-bench-three-0.160.0.module.js');
 const THREE_CACHE_FALLBACKS = [
   path.join(os.tmpdir(), 'heron-marsh-three-0.160.0.module.js'),
@@ -39,6 +41,18 @@ async function fetchThreeModule() {
     throw new Error('downloaded Three.js module is unexpectedly small');
   }
   return THREE_CACHE;
+}
+
+async function fetchRoomModule() {
+  try { if (fs.statSync(ROOM_CACHE).size > 1000) return ROOM_CACHE; } catch { /* fetch */ }
+  await new Promise((resolve, reject) => {
+    execFile('curl', ['-s', '-o', ROOM_CACHE, ROOM_URL],
+      (err) => (err ? reject(err) : resolve()));
+  });
+  if (fs.statSync(ROOM_CACHE).size < 1000) {
+    throw new Error('downloaded RoomEnvironment module is unexpectedly small');
+  }
+  return ROOM_CACHE;
 }
 
 function findHeadlessShell() {
@@ -76,6 +90,7 @@ const MIME = {
 
 export async function launchGame({ width = 1280, height = 720 } = {}) {
   const threePath = await fetchThreeModule();
+  const roomPath = await fetchRoomModule();
   const server = http.createServer((req, res) => {
     const urlPath = decodeURIComponent(req.url.split('?')[0]);
     const rel = urlPath === '/' ? 'index.html' : urlPath.replace(/^\//, '');
@@ -100,6 +115,8 @@ export async function launchGame({ width = 1280, height = 720 } = {}) {
   page.on('pageerror', (err) => errors.push(String(err)));
   await page.route(THREE_URL, (route) =>
     route.fulfill({ path: threePath, contentType: 'text/javascript' }));
+  await page.route(ROOM_URL, (route) =>
+    route.fulfill({ path: roomPath, contentType: 'text/javascript' }));
   const base = `http://127.0.0.1:${port}/`;
   async function goto(query = '') {
     await page.goto(base + query, { waitUntil: 'load', timeout: 60000 });
