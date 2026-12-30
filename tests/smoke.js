@@ -1,4 +1,4 @@
-// The Bonsai Master's Bench v0.1.0 — pure-sim smoke tests.
+// The Bonsai Master's Bench v0.2.0 — pure-sim smoke tests.
 import {
   VERSION, TREES, SEALED_TREES, SYSTEMS, SYSTEM_WAKES,
   neighboursOf, isBalanced, rankFor, createState, legalTrims,
@@ -13,11 +13,11 @@ function check(name, cond, extra) {
   else { failed++; console.error('  FAIL ' + name + (extra !== undefined ? ' — ' + extra : '')); }
 }
 
-check('version 0.1.0', VERSION === '0.1.0', VERSION);
-check('three M1 trees', TREES.length === 3);
-check('nine sealed trees IV-XII', SEALED_TREES.length === 9 &&
-  SEALED_TREES[0].roman === 'IV' && SEALED_TREES[8].roman === 'XII');
-check('pad counts 5/7/9', TREES.map((t) => t.pads.length).join(',') === '5,7,9');
+check('version 0.2.0', VERSION === '0.2.0', VERSION);
+check('six open trees I-VI', TREES.length === 6);
+check('six sealed trees VII-XII', SEALED_TREES.length === 6 &&
+  SEALED_TREES[0].roman === 'VII' && SEALED_TREES[5].roman === 'XII');
+check('pad counts 5/7/9/7/9/9', TREES.map((t) => t.pads.length).join(',') === '5,7,9,7,9,9');
 for (const tree of TREES) {
   check('tree ' + tree.roman + ' densities in 0..2',
     tree.initial.every((d) => d >= 0 && d <= 2));
@@ -47,7 +47,14 @@ for (const tree of TREES) {
     state && state.status === 'won' && state.rank === 'S' && state.cuts === tree.par,
     state && JSON.stringify(state));
 }
-check('treeById finds III, rejects IV (sealed)', treeById(3).roman === 'III' && treeById(4) === null);
+check('treeById finds VI, rejects VII (sealed)', treeById(6).roman === 'VI' && treeById(7) === null);
+check('M2 pars IV/V/VI 6/9/8 sawtooth',
+  TREES.slice(3).map((t) => t.par).join(',') === '6,9,8');
+check('depth signs on IV/V/VI only, inert systems named',
+  !TREES[0].seed && !TREES[2].seed &&
+  TREES[3].seed.map((x) => x.system).join(',') === 'wire' &&
+  TREES[4].seed.map((x) => x.system).join(',') === 'wire,seasons' &&
+  TREES[5].seed.map((x) => x.system).join(',') === 'seasons,roots');
 
 // Trim rules on tree I: [0,1,2,1,0], trim West shoulder (1).
 const t1 = TREES[0];
@@ -85,7 +92,7 @@ check('settled state denies further trims',
   applyTrim(t1, spend, 0).reason === 'settled');
 
 // Sealed depth systems: flags false, helpers bound.
-check('wire/seasons/roots sealed at M1',
+check('wire/seasons/roots still sealed at M2',
   SYSTEMS.wire === false && SYSTEMS.seasons === false && SYSTEMS.roots === false);
 check('system wakes VII/VIII/IX',
   SYSTEM_WAKES.wire === 'VII' && SYSTEM_WAKES.seasons === 'VIII' && SYSTEM_WAKES.roots === 'IX');

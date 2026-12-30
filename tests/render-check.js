@@ -1,5 +1,5 @@
-// The Bonsai Master's Bench v0.1.0 — headless render check.
-// Captures menu / tree I / mid-shape / win / fail / tree III /
+// The Bonsai Master's Bench v0.2.0 — headless render check.
+// Captures menu / tree I / mid-shape / win / fail / tree III / VI /
 // portrait / wide and asserts version, menu entries, sealed
 // system chips, settings, sparse denial, keyboard focus, the
 // solver-line win at par rank S, greedy fail on tree II, the
@@ -14,15 +14,16 @@ const { page } = game;
 try {
   await game.goto('');
   const version = await page.evaluate(() => window.__bonsai.version);
-  check('hook version 0.1.0', version === '0.1.0', version);
+  check('hook version 0.2.0', version === '0.2.0', version);
   check('menu mode at boot', await page.evaluate(() => window.__bonsai.mode()) === 'menu');
   const menuText = await page.evaluate(() => document.getElementById('menu').innerText);
   check('menu title', menuText.includes('Bonsai'));
   check('menu lists tree I open', menuText.includes('First Shears'));
   check('menu lists tree III open', menuText.includes('The Whole Silhouette'));
-  check('menu has 3 open + 9 sealed entries', await page.evaluate(() =>
+  check('menu lists tree VI open', menuText.includes('Before the Turning'));
+  check('menu has 6 open + 6 sealed entries', await page.evaluate(() =>
     document.querySelectorAll('#tree-list .tree-entry').length === 12 &&
-    document.querySelectorAll('#tree-list .tree-entry.sealed').length === 9));
+    document.querySelectorAll('#tree-list .tree-entry.sealed').length === 6));
   check('menu sealed system chips',
     menuText.includes('Copper wire — sealed until tree VII') &&
     menuText.includes('Turning season — sealed until tree VIII') &&
@@ -110,6 +111,41 @@ try {
   const ev = await page.evaluate(() => window.__bonsai.trimPad(3));
   check('tree III trim event reports fed neighbours',
     ev.ok && ev.fed.includes(2), JSON.stringify(ev));
+
+  // Tree VI (hardest new): seed chips owned by season/roots,
+  // solver line 1,4,5,8,7,6,7,8 wins at par 8 rank S.
+  await game.goto('?level=6');
+  await page.waitForTimeout(600);
+  state = await page.evaluate(() => window.__bonsai.state());
+  check('deep link level=6, par 8 budget 12',
+    state.tree === 6 && state.par === 8 && state.budget === 12,
+    JSON.stringify(state));
+  check('tree VI seed chips name season + roots signs', await page.evaluate(() => {
+    const t = document.getElementById('rule-chips').innerText;
+    return t.includes('season turns from VIII') && t.includes('stir in IX') &&
+      t.includes('Copper wire — sealed until tree VII');
+  }));
+  await game.shot(path.join(shots, 'tree6.png'));
+  for (const pad of [1, 4, 5, 8, 7, 6, 7, 8]) {
+    await page.evaluate((i) => window.__bonsai.trimPad(i), pad);
+    await page.waitForTimeout(220);
+  }
+  state = await page.evaluate(() => window.__bonsai.state());
+  check('tree VI won at par rank S',
+    state.status === 'won' && state.rank === 'S' && state.cuts === 8,
+    JSON.stringify(state));
+  await page.waitForTimeout(1100);
+  await game.shot(path.join(shots, 'tree6-win.png'));
+
+  // Tree IV: wire sign chip, hover note names pad + key.
+  await page.evaluate(() => window.__bonsai.startLevel(4));
+  await page.waitForTimeout(600);
+  state = await page.evaluate(() => window.__bonsai.state());
+  check('tree IV par 6 budget 10', state.par === 6 && state.budget === 10);
+  check('tree IV wire sign chip + key in hover note', await page.evaluate(() =>
+    document.getElementById('rule-chips').innerText.includes('wakes in VII') &&
+    document.getElementById('hover-note').textContent.includes('Pad 1')));
+  await game.shot(path.join(shots, 'tree4.png'));
 
   // Pause + mute keys.
   await page.keyboard.press('p');
