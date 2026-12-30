@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Bonsai Master's Bench</title>
+<meta name="description" content="A 3D bonsai shaping puzzle. Trim a foliage pad and its neighbours drink the vigor — bring every pad to ideal before the cuts run out.">
+<link rel="icon" href="favicon.svg">
+<link rel="stylesheet" href="style.css?v=0.1.0">
+<script type="importmap">
+{ "imports": { "three": "https://unpkg.com/three@0.160.0/build/three.module.js" } }
+</script>
+</head>
+<body>
+<canvas id="scene"></canvas>
+<div id="floaters" aria-hidden="true"></div>
+
+<div id="hud" class="hidden">
+  <section id="scroll" aria-label="Bench scroll">
+    <div class="scroll-head">
+      <h1 id="tree-name">First Shears</h1>
+      <div id="cut-box" aria-label="Cuts remaining">
+        <span id="cut-count">7</span>
+        <span id="cut-sub">cuts left · par 3</span>
+        <span id="cut-meter" aria-hidden="true"><span id="cut-fill"></span></span>
+      </div>
+    </div>
+    <p id="tree-sub">A teaching pine · Tree I</p>
+    <div id="pad-row" aria-label="Pads at ideal">
+      <span id="pad-pips"></span>
+      <span id="pad-note">pads ideal 1 / 5</span>
+      <span id="cut-note">cuts 0</span>
+    </div>
+    <p id="hint"></p>
+    <div id="legend" aria-label="Density legend">
+      <span><i class="sw sparse"></i>sparse · cannot trim</span>
+      <span><i class="sw ideal"></i>ideal</span>
+      <span><i class="sw over"></i>overgrown · absorbs</span>
+    </div>
+    <div id="rule-chips"></div>
+    <p id="hover-note" aria-hidden="true">&nbsp;</p>
+    <p id="readout" role="status">The shears rest open. Choose a pad, master.</p>
+  </section>
+
+  <div id="banner" class="hidden" role="status"></div>
+
+  <nav id="controls" aria-label="Bench controls">
+    <button id="restart-btn" class="bench-btn" title="Begin the tree anew (Shift+R)"><span>Anew</span><kbd>⇧R</kbd></button>
+    <button id="pause-btn" class="bench-btn" title="Rest the shears (P)"><span>Rest</span><kbd>P</kbd></button>
+    <button id="mute-btn" class="bench-btn" title="Sound (M)"><span>Sound</span><kbd>M</kbd></button>
+    <button id="menu-btn" class="bench-btn" title="Hanging scroll (Esc)"><span>Scroll</span><kbd>Esc</kbd></button>
+  </nav>
+</div>
+
+<div id="pause-card" class="overlay hidden">
+  <section class="scroll-page pause-page">
+    <p class="scroll-kicker">The shears rest</p>
+    <h2>Tea, and a held breath</h2>
+    <p class="pause-body">The tree waits exactly as you left it.</p>
+    <div class="end-actions">
+      <button id="resume-btn" class="bench-btn primary"><span>Take up the shears</span><kbd>P</kbd></button>
+      <button id="pause-menu-btn" class="bench-btn"><span>Scroll</span><kbd>Esc</kbd></button>
+    </div>
+  </section>
+</div>
+
+<div id="endcard" class="overlay hidden">
+  <section class="scroll-page end-page">
+    <p class="scroll-kicker" id="end-kicker">Tree I · pressed into the scroll</p>
+    <h2 id="end-title">The silhouette holds</h2>
+    <div id="rank-seal" aria-hidden="true"><span id="rank-letter">S</span></div>
+    <p id="end-body"></p>
+    <div class="end-actions">
+      <button id="end-next" class="bench-btn primary"><span>Next tree</span><kbd>↵</kbd></button>
+      <button id="end-replay" class="bench-btn"><span>Shape again</span><kbd>⇧R</kbd></button>
+      <button id="end-menu" class="bench-btn"><span>Scroll</span><kbd>Esc</kbd></button>
+    </div>
+  </section>
+</div>
+
+<div id="menu" class="overlay">
+  <section class="scroll-page menu-page">
+    <div class="scroll-roller top" aria-hidden="true"></div>
+    <p class="scroll-kicker">Morning on the cedar bench · the master's scroll</p>
+    <h1 class="title">The Bonsai<br>Master's Bench</h1>
+    <p class="title-rule" aria-hidden="true"><span></span></p>
+    <p class="tagline">Trim a foliage pad and it thins — but its neighbours
+      drink the redirected vigor and grow. Bring every pad to
+      <strong>ideal</strong> before the cuts run out. Later trees wake
+      the copper wire, the turning season and the shallow roots.</p>
+    <button id="begin-btn" class="bench-btn primary begin-btn"><span>Take up the shears</span><kbd>↵</kbd></button>
+    <div id="tree-list" aria-label="Trees"></div>
+    <div id="menu-chips"></div>
+    <details id="howto">
+      <summary>The master's method</summary>
+      <p><strong>Click a pad</strong> to trim it, or move the vermilion
+        ring with the <strong>arrow keys</strong> and trim with
+        <strong>Enter</strong>; number keys <strong>1–9</strong> trim a
+        pad directly. A trimmed pad thins one step — overgrown to
+        ideal, ideal to sparse — and every pad joined to it by a
+        branch grows one step. A neighbour already
+        <strong>overgrown</strong> absorbs the vigor and grows no
+        further; a <strong>sparse</strong> pad cannot be trimmed at
+        all, and the refusal is named and free. Hovering a pad names
+        it and lights the neighbours a cut would feed — never which
+        pad to choose. Rank <strong>S</strong> at par, <strong>A</strong>
+        within two cuts, <strong>B</strong> inside the budget.
+        <strong>Shift+R</strong> begins anew, <strong>P</strong> rests
+        the shears, <strong>M</strong> mutes, <strong>Esc</strong>
+        returns to this scroll.</p>
+      <p>Three systems sleep under wax seals. The <strong>wire</strong>
+        wakes in VII: wiring a pad bends it, swapping one branch join
+        to another pad. The <strong>season</strong> turns in VIII:
+        every fifth cut the sunniest pads grow. The
+        <strong>roots</strong> stir in IX: trimming ideal pads stresses
+        shallow roots, and repotting restores them. X–XII combine
+        them.</p>
+    </details>
+    <div id="settings" aria-label="Settings">
+      <label><input type="checkbox" id="set-shake"> Screen shake</label>
+      <label><input type="checkbox" id="set-flash"> Flashing &amp; bursts</label>
+      <label class="vol">Volume <input type="range" id="set-volume" min="0" max="100" value="70"></label>
+    </div>
+    <p class="colophon">Three trees open on the bench · wire, season and roots still sealed</p>
+    <div class="scroll-roller bottom" aria-hidden="true"></div>
+  </section>
+</div>
+
+<script type="module" src="game.js?v=0.1.0"></script>
+</body>
+</html>
