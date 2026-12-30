@@ -38,22 +38,28 @@ cut budget runs out.
 | IV | The Cedar Bench | 7 | 6 | 10 | A resting tree; the wire is only a sign |
 | V | Copper Wire, Coiled | 9 | 9 | 13 | Full crowns at both ends of the fork |
 | VI | Before the Turning | 9 | 8 | 12 | Three arms drink from one sparse heart |
+| VII | The Wired Branch | 8 | 6 | 10 | Two crowns joined by one wired branch |
+| VIII | The Turning Season | 9 | 9 | 13 | Full east fork, starving west arm |
+| IX | Roots in Shallow Clay | 9 | 8 | 12 | Two forks, one thin bridge |
+| X | Wire and Weather | 9 | 10 | 14 | A zigzag cascade, vigor walks step by step |
+| XI | The Repotting | 9 | 9 | 13 | Full west fork, starving east crown |
+| XII | The Master's Tree | 9 | 11 | 15 | The final silhouette |
 
-Trees VII–XII stand sealed on the scroll. On IV–VI the sleeping
+All twelve trees stand open on the scroll. On IV–XII the sleeping
 systems show as inert signs — copper rings on a join, a low sun
 behind the crown, roots gripping the pot rim — each named in the
-HUD, none of them binding yet. Three systems sleep under
-wax seals and wake in later milestones: the **copper wire** (VII —
-wiring a pad swaps one branch join to another pad), the **turning
-season** (VIII — every fifth cut the sunniest pads grow) and the
-**shallow roots** (IX — trimming ideal pads stresses the roots,
-repotting restores them). X–XII combine them.
+HUD as a sign only, none of them binding yet. Three systems sleep
+under wax seals and wake in a later milestone: the **copper wire**
+(from VII — wiring a pad swaps one branch join to another pad),
+the **turning season** (from VIII — every fifth cut the sunniest
+pads grow) and the **shallow roots** (from IX — trimming ideal
+pads stresses the roots, repotting restores them).
 
 Every tree is solver-certified: an exact breadth-first solver over
 the density tuple proves the par, and bot harnesses prove that
 greedy trim-the-fullest play and random trimming fail the later
-trees (random wins 0.1% on II, 0.3% on III, 0.5% on IV, 0.8% on V
-and 0.4% on VI over 2000 seeded trials).
+trees (random wins at most 0.8% on any tree from II on, and 0.0–0.4%
+on VII–XII, over 2000 seeded trials).
 
 ## Tech
 
@@ -83,9 +89,9 @@ npm run serve         # local server on port 8997
 
 ## Version
 
-v0.2.0 — M2: six solver-certified trees (IV–VI added, sawtooth
-par 6 / 9 / 8), inert depth-system signs on IV–VI, gold-tipped
-overgrown pads and an absorb flash for readability. See
+v0.3.0 — M3: all twelve trees open (VII–XII added, sawtooth par
+6 / 9 / 8 / 10 / 9 to the par-11 climax), inert depth-system signs
+named on every later tree, camera framing for tall trees. See
 `docs/DEVLOG.md`.
 
 MIT licensed. Built by Iggy for Nam under the GitHub account

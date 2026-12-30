@@ -1,4 +1,4 @@
-// The Bonsai Master's Bench v0.2.0 — Three.js bench scene.
+// The Bonsai Master's Bench v0.3.0 — Three.js bench scene.
 // Trim a foliage pad: it thins by one, each joined neighbour
 // grows by one. Pure rules live in physics.js; this file owns
 // rendering, input, sound and the hanging-scroll UI.
@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import {
   VERSION, TREES, SEALED_TREES, DENSITY_NAMES, SYSTEMS, SYSTEM_WAKES,
   treeById, neighboursOf, createState, legalTrims, applyTrim,
-} from './physics.js?v=0.2.0';
+} from './physics.js?v=0.3.0';
 
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -104,6 +104,8 @@ scene.fog = new THREE.Fog(0xe6e8d2, 20, 42);
 const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 120);
 const camTarget = new THREE.Vector3(0, 2.25, 0);
 let camDist = 12, camShake = 0, treeOffsetX = 1.7, treeOffsetTarget = 1.7;
+let camTargetY = 2.25, camTargetYGoal = 2.25, camDistScale = 1, camDistScaleGoal = 1;
+let currentSpanX = 5, currentTopY = 5;
 
 const hemi = new THREE.HemisphereLight(0xfff3d8, 0x5d7050, 1.05);
 scene.add(hemi);
@@ -582,6 +584,12 @@ function disposeGroup(grp) {
 
 function buildTree(tree) {
   disposeGroup(treeGroup);
+  // frame tall trees whole: lift the look target and ease back
+  // as the apex rises past the M2 canopy line (apex-clip nit)
+  currentTopY = Math.max(...tree.pads.map((pad) => pad.y));
+  currentSpanX = Math.max(...tree.pads.map((pad) => pad.x)) -
+    Math.min(...tree.pads.map((pad) => pad.x));
+  updateFraming();
   padMeshes = [];
   edgeMeshes = [];
   const { group: base, trunkPts } = buildPotAndTrunk(tree);
@@ -619,7 +627,7 @@ function buildTree(tree) {
   treeGroup.add(focusRing, hoverRing);
 }
 
-// Inert depth-system signs (M2): each sign is owned by its system
+// Inert depth-system signs (M2/M3): each sign is owned by its system
 // and named in the HUD chip; none of them changes the rules yet.
 function buildSeedSigns(tree) {
   if (!tree.seed) return;
@@ -627,7 +635,7 @@ function buildSeedSigns(tree) {
     if (seed.system === 'wire') {
       // copper rings wound round one branch join: the bend the
       // wire will one day make, previewed and inert
-      const join = tree.id === 5 ? [2, 5] : [5, 6];
+      const join = seed.join || (tree.id === 5 ? [2, 5] : [5, 6]);
       const pa = tree.pads[join[0]], pb = tree.pads[join[1]];
       const va = V3(pa.x, pa.y - 0.1, pa.z), vb = V3(pb.x, pb.y - 0.1, pb.z);
       for (let i = 0; i < 4; i++) {
@@ -652,7 +660,9 @@ function buildSeedSigns(tree) {
           color: 0xf2c063, emissive: 0xd98a2b, emissiveIntensity: 0.85,
           transparent: true, opacity: 0.92,
         }));
-      sunDisc.position.set(top.x + 3.0, top.y + 0.05, -2.6);
+      // sun sits opposite the apex so it never swallows a pad
+      sunDisc.position.set(top.x > 0.5 ? top.x - 5.6 : top.x + 3.0,
+        top.y + 0.05, -2.6);
       treeGroup.add(sunDisc);
       const halo = new THREE.Mesh(new THREE.RingGeometry(0.68, 0.82, 32),
         new THREE.MeshStandardMaterial({
@@ -794,7 +804,9 @@ function renderChips(el, tree = null) {
     const chip = document.createElement('span');
     chip.className = 'seed-chip';
     chip.innerHTML = '<span class="q">?</span>' +
-      SYSTEM_LABEL[name] + ' — sealed until tree ' + SYSTEM_WAKES[name];
+      SYSTEM_LABEL[name] + (tree
+        ? ' — sealed until tree ' + SYSTEM_WAKES[name]
+        : ' — sign only from tree ' + SYSTEM_WAKES[name] + ', still sealed');
     el.appendChild(chip);
   }
 }
@@ -872,6 +884,22 @@ function highlightPreview() {
     if (e.a === i || e.b === i) e.mat.color.setHex(0xc73e2c);
   });
 }
+// frame the whole tree at any aspect: lift for tall apexes,
+// ease back for wide canopies, further still in portrait
+function updateFraming() {
+  camTargetYGoal = 2.25 + Math.max(0, currentTopY - 6.0) * 0.6;
+  camDistScaleGoal = 1 + Math.max(0, currentTopY - 6.0) * 0.07 +
+    Math.max(0, currentSpanX - 6.8) * 0.09;
+  const aspect = window.innerWidth / Math.max(1, window.innerHeight);
+  if (aspect < 1.15) {
+    camDistScaleGoal *= Math.max(1, currentSpanX / 5.4);
+  }
+}
+// wide trees slide right so the west pads clear the scroll
+function playOffset() {
+  return (window.innerWidth > 900 ? 0.95 : 0) +
+    Math.max(0, currentSpanX - 6.4) * 0.4;
+}
 function startTree(id) {
   const tree = treeById(id);
   if (!tree) return false;
@@ -882,7 +910,7 @@ function startTree(id) {
   buildTree(tree);
   syncPadVisuals(current.state, true);
   mode = 'playing';
-  treeOffsetTarget = window.innerWidth > 900 ? 0.95 : 0;
+  treeOffsetTarget = playOffset();
   $('menu').classList.add('hidden');
   $('endcard').classList.add('hidden');
   $('pause-card').classList.add('hidden');
@@ -1150,10 +1178,11 @@ function resize() {
   renderer.setSize(w, h);
   camera.aspect = w / h;
   camera.updateProjectionMatrix();
-  camDist = camera.aspect >= 1.55 ? 11.6 : camera.aspect >= 1.15 ? 13.4 : 20;
+  camDist = camera.aspect >= 1.55 ? 11.6 : camera.aspect >= 1.15 ? 13.4 : 23;
+  updateFraming();
   if (mode === 'menu') treeOffsetTarget = w > 900 ? 1.75 : 0;
   else if (mode === 'playing' || mode === 'paused' || mode === 'ended') {
-    treeOffsetTarget = w > 900 ? 0.95 : 0;
+    treeOffsetTarget = playOffset();
   }
 }
 window.addEventListener('resize', resize);
@@ -1252,11 +1281,13 @@ function animate(now) {
   // camera: slow drift + trauma shake
   camShake = Math.max(0, camShake - dt * 1.6);
   const shakeAmp = settings.shake ? camShake * camShake * 0.5 : 0;
+  camTargetY += (camTargetYGoal - camTargetY) * Math.min(1, dt * 2.6);
+  camDistScale += (camDistScaleGoal - camDistScale) * Math.min(1, dt * 2.6);
   camera.position.set(
     Math.sin(t * 0.11) * 0.55 + (Math.random() - 0.5) * shakeAmp,
-    camTarget.y + 1.15 + Math.sin(t * 0.09) * 0.18 + (Math.random() - 0.5) * shakeAmp,
-    camDist);
-  camera.lookAt(camTarget.x + treeOffsetX * 0.55, camTarget.y, 0);
+    camTargetY + 1.15 + Math.sin(t * 0.09) * 0.18 + (Math.random() - 0.5) * shakeAmp,
+    camDist * camDistScale);
+  camera.lookAt(camTarget.x + treeOffsetX * 0.55, camTargetY, 0);
   renderer.render(scene, camera);
 }
 requestAnimationFrame(animate);

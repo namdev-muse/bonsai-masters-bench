@@ -1,4 +1,4 @@
-/* The Bonsai Master's Bench v0.2.0 — hanging-scroll UI kit.
+/* The Bonsai Master's Bench v0.3.0 — hanging-scroll UI kit.
    Rice paper, ink-pine, cedar rollers, vermilion seal. Every
    element is authored for this bench; nothing is a stock panel. */
 :root {
@@ -92,7 +92,7 @@ body { font-family: var(--serif); color: var(--ink); }
   background: linear-gradient(90deg, transparent, var(--pine) 18%, var(--pine) 82%, transparent);
   position: relative;
 }
-.tagline { margin: 0 0 11px; font-size: 14.5px; line-height: 1.55; text-align: center; }
+.tagline { margin: 0 0 9px; font-size: 14px; line-height: 1.5; text-align: center; }
 .tagline strong { color: var(--pine-deep); }
 
 /* ---------- bench buttons ---------- */
@@ -123,16 +123,16 @@ body { font-family: var(--serif); color: var(--ink); }
 .begin-btn { display: flex; margin: 0 auto 11px; font-size: 17px; padding: 10px 24px; }
 
 /* ---------- tree list on the scroll ---------- */
-#tree-list { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 9px; }
+#tree-list { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; margin-bottom: 8px; }
 .tree-entry {
   font-family: var(--serif); text-align: left; cursor: pointer;
   background: rgba(255,252,242,.65); color: var(--ink);
   border: 1.5px solid rgba(46,93,67,.55); border-radius: 3px 10px 3px 10px;
-  padding: 5px 9px; display: flex; align-items: baseline; gap: 8px;
+  padding: 4px 8px; display: flex; align-items: baseline; gap: 7px;
   transition: transform .12s ease, background .12s ease;
 }
 .tree-entry .roman { font-weight: 700; color: var(--pine); min-width: 30px; }
-.tree-entry .tname { font-size: 12.5px; line-height: 1.25; }
+.tree-entry .tname { font-size: 12px; line-height: 1.2; }
 .tree-entry .best {
   margin-left: auto; font-size: 12px; font-weight: 700; color: #fff;
   background: var(--vermilion); border-radius: 2px; padding: 1px 6px;
