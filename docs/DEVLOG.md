@@ -1,5 +1,33 @@
 # Devlog — The Bonsai Master's Bench
 
+## v0.5.0 — M5, the PEAK pass (2026-12-31)
+
+No new rules; the bench itself is the work. Against the M3
+scorecard's named weak categories:
+
+- **Hero pads** wear a pine-needle speckle texture and sit
+  further apart (density scale 0.58 / 0.97 / 1.22); the
+  overgrown marker is now small olive-gold needle tips, not
+  the gold cap that swallowed whole pads.
+- **World**: the painted shoji sun is gone — the season's low
+  sun is the only disc — painted garden pines are needle
+  clusters instead of flat ellipses, and the 3D garden pines
+  are layered tiers on branch arms.
+- **Materials**: the celadon pot is crackle-glazed
+  (crazed network, drip streaks, clearcoat) with an incised
+  band, a vermilion maker's seal and a contact shadow.
+- **Lighting**: image-based morning light (RoomEnvironment
+  IBL, per-material intensity so the shoji stays paper), a
+  lantern practical, a cool garden fill, softer shadows and
+  a morning vignette.
+- **UI**: the HUD scroll compacts at desktop heights, wide
+  trees slide further right so west pads and the focus ring
+  clear the scroll at 1280x720, tree entries settle onto the
+  menu scroll one by one, and floaters are larger.
+- **Readability fixes from the M4 playtest**: the roots chip
+  names "health N of 6", and Shift+R now needs a confirming
+  second press — a shifted repot can never reset a run.
+
 ## v0.4.0 — M4, the systems wake (2026-12-31)
 
 The wax seals come off. The **copper wire** wakes in VII The
