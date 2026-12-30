@@ -1,5 +1,33 @@
 # Devlog — The Bonsai Master's Bench
 
+## v0.4.0 — M4, the systems wake (2026-12-31)
+
+The wax seals come off. The **copper wire** wakes in VII The
+Wired Branch: the ringed join can be bent to another pad (B,
+then click a pad; two bends per tree, a bend is not a cut), so
+where vigor may flow becomes part of the route — bend the west
+crown away from the east crown and the whole tree reshapes. The
+**turning season** wakes in VIII: every fifth cut the sunniest
+pad grows in the sun, the HUD chip counts down to the turning,
+and no system fires on the cut that balances the tree. The
+**shallow roots** wake in IX: trimming an ideal pad strains
+them, at zero health ideal pads refuse the shears by name, and
+repotting (R) restores three health for a cut. X–XII combine
+all three; XII starts with roots at health 2.
+
+- VII–XII were re-designed under the binding rules by solver
+  search and re-certified: par 6 / 8 / 8 / 9 / 8 / 10, budgets
+  par+4. Every live system is load-bearing by ablation — no-wire
+  pars exceed par+1 on all six, no-season pars differ on
+  VIII–XII (6 / 7 / 8 / >9 / 9 against 8 / 8 / 9 / 8 / 10),
+  no-roots pars drop a cut on IX–XII because the certified line
+  must repot. Random play wins 0.0–0.1% on VII–XII; greedy
+  trim-the-fullest fails all six.
+- Each system owns its readout: live chips show bends left, cuts
+  to the turning and root-health pips; bends, turnings, root
+  strain, roots-spent denials and repots are all named as they
+  happen, and the copper rings travel with the bent join.
+
 ## v0.3.0 — M3, the full scroll of twelve (2026-12-31)
 
 The scroll unrolls to all twelve trees. VII The Wired Branch
@@ -76,4 +104,3 @@ for free.
 - WebAudio: snip and rustle on the cut, named-denial thud, pentatonic
   seal chime, ambient birdsong. No oracle anywhere: hover names a
   pad and lights what a cut would feed, never what to choose.
-
