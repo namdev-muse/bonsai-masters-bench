@@ -1,8 +1,9 @@
-// The Bonsai Master's Bench v0.3.0 — pure-sim smoke tests.
+// The Bonsai Master's Bench v0.4.0 — pure-sim smoke tests.
 import {
   VERSION, TREES, SEALED_TREES, SYSTEMS, SYSTEM_WAKES,
   neighboursOf, isBalanced, rankFor, createState, legalTrims,
-  applyTrim, solve, wireSwapEdges, seasonTurns, sunniestPads,
+  applyTrim, applyWire, applyRepot, solve, systemsOf,
+  wireSwapEdges, seasonTurns, sunniestPads,
   applySeason, rootStressFor, rootHealthAfter, repotHealth,
   ROOT_HEALTH_MAX, treeById,
 } from '../physics.js';
@@ -13,10 +14,10 @@ function check(name, cond, extra) {
   else { failed++; console.error('  FAIL ' + name + (extra !== undefined ? ' — ' + extra : '')); }
 }
 
-check('version 0.3.0', VERSION === '0.3.0', VERSION);
+check('version 0.4.0', VERSION === '0.4.0', VERSION);
 check('twelve open trees I-XII', TREES.length === 12 &&
   TREES[11].roman === 'XII');
-check('no sealed scroll entries at M3', SEALED_TREES.length === 0);
+check('no sealed scroll entries at M4', SEALED_TREES.length === 0);
 check('pad counts 5/7/9/7/9/9/8/9/9/9/9/9',
   TREES.map((t) => t.pads.length).join(',') === '5,7,9,7,9,9,8,9,9,9,9,9');
 for (const tree of TREES) {
@@ -37,10 +38,12 @@ for (const tree of TREES) {
   const sol = solve(tree);
   check('tree ' + tree.roman + ' solver par matches stored par',
     sol && sol.par === tree.par, sol && sol.par);
-  // solver line replayed through applyTrim wins at par, rank S
+  // solver line replayed through the pure sim wins at par, rank S
   let state = createState(tree);
-  for (const pad of sol.line) {
-    const r = applyTrim(tree, state, pad);
+  for (const act of sol.line) {
+    const r = act.type === 'trim' ? applyTrim(tree, state, act.pad)
+      : act.type === 'wire' ? applyWire(tree, state, act.target)
+        : applyRepot(tree, state);
     if (!r.ok) { state = null; break; }
     state = r.state;
   }
@@ -51,25 +54,30 @@ for (const tree of TREES) {
 check('treeById finds XII, rejects XIII', treeById(12).roman === 'XII' && treeById(13) === null);
 check('M2 pars IV/V/VI 6/9/8 sawtooth',
   TREES.slice(3, 6).map((t) => t.par).join(',') === '6,9,8');
-check('M3 pars VII-XII 6/9/8/10/9/11 sawtooth to climax',
-  TREES.slice(6).map((t) => t.par).join(',') === '6,9,8,10,9,11');
-check('M3 budgets par+4', TREES.slice(6).every((t) => t.budget === t.par + 4));
-check('depth signs on IV-XII, inert systems named',
+check('M4 pars VII-XII 6/8/8/9/8/10 to the climax',
+  TREES.slice(6).map((t) => t.par).join(',') === '6,8,8,9,8,10');
+check('M4 budgets par+4', TREES.slice(6).every((t) => t.budget === t.par + 4));
+check('depth signs only on IV-VI, inert and named',
   !TREES[0].seed && !TREES[2].seed &&
   TREES[3].seed.map((x) => x.system).join(',') === 'wire' &&
   TREES[4].seed.map((x) => x.system).join(',') === 'wire,seasons' &&
   TREES[5].seed.map((x) => x.system).join(',') === 'seasons,roots' &&
-  TREES[6].seed.map((x) => x.system).join(',') === 'wire' &&
-  TREES[7].seed.map((x) => x.system).join(',') === 'wire,seasons' &&
-  TREES.slice(8).every((t) =>
-    t.seed.map((x) => x.system).join(',') === 'wire,seasons,roots'));
-check('every sign says sign only, still sealed',
-  TREES.slice(3).every((t) => t.seed.every((x) =>
+  TREES.slice(6).every((t) => !t.seed));
+check('every sign says sign only',
+  TREES.slice(3, 6).every((t) => t.seed.every((x) =>
     x.sign.includes('sign only'))));
-check('wire signs name a real join',
+check('live systems wake VII wire, VIII seasons, IX roots, X-XII all',
+  !!systemsOf(TREES[6]).wire && !systemsOf(TREES[6]).seasons &&
+  !!systemsOf(TREES[7]).wire && !!systemsOf(TREES[7]).seasons &&
+  !systemsOf(TREES[7]).roots &&
+  TREES.slice(8).every((t) => {
+    const s = systemsOf(t);
+    return s.wire && s.seasons && s.roots;
+  }));
+check('wire joins name a real edge, two bends each',
   TREES.slice(6).every((t) => {
-    const w = t.seed.find((x) => x.system === 'wire');
-    return w.join && t.edges.some(([a, b]) =>
+    const w = systemsOf(t).wire;
+    return w.bends === 2 && t.edges.some(([a, b]) =>
       (a === w.join[0] && b === w.join[1]) || (a === w.join[1] && b === w.join[0]));
   }));
 
@@ -108,9 +116,9 @@ check('budget spent without balance is spent status or won honestly',
 check('settled state denies further trims',
   applyTrim(t1, spend, 0).reason === 'settled');
 
-// Sealed depth systems: flags false, helpers bound.
-check('wire/seasons/roots still sealed at M3',
-  SYSTEMS.wire === false && SYSTEMS.seasons === false && SYSTEMS.roots === false);
+// Depth systems unsealed at M4, helpers bound.
+check('wire/seasons/roots unsealed at M4',
+  SYSTEMS.wire === true && SYSTEMS.seasons === true && SYSTEMS.roots === true);
 check('system wakes VII/VIII/IX',
   SYSTEM_WAKES.wire === 'VII' && SYSTEM_WAKES.seasons === 'VIII' && SYSTEM_WAKES.roots === 'IX');
 const swapped = wireSwapEdges(t1.edges, 2, 1, 0);
@@ -133,6 +141,56 @@ check('root stress only from ideal/sparse trims',
 check('root health floors at 0, repot restores capped',
   rootHealthAfter(0, 1) === 0 && repotHealth(ROOT_HEALTH_MAX) === ROOT_HEALTH_MAX &&
   repotHealth(1) === 4);
+
+// Live wire (VII): bend moves the join, is not a cut, denials free.
+const t7 = TREES[6];
+const w0 = createState(t7);
+check('VII starts with two bends, partner east crown',
+  w0.bendsLeft === 2 && w0.wirePartner === 4);
+const wb = applyWire(t7, w0, 6);
+check('bend joins west crown to north crown, no cut spent',
+  wb.ok && wb.state.cuts === 0 && wb.state.bendsLeft === 1 &&
+  wb.state.edges.some(([a, b]) => a === 3 && b === 6) &&
+  !wb.state.edges.some(([a, b]) => a === 3 && b === 4));
+check('bend does not mutate input state', w0.wirePartner === 4 && w0.bendsLeft === 2);
+check('bend to anchor denied by name', applyWire(t7, w0, 3).reason === 'anchor');
+check('bend to existing neighbour denied',
+  applyWire(t7, w0, 1).reason === 'already-joined');
+check('bend on a sleeping tree denied', applyWire(t1, s0, 2).reason === 'no-wire');
+const wSpent = applyWire(t7, applyWire(t7, w0, 6).state, 4).state;
+check('third bend denied, no bends left',
+  wSpent.bendsLeft === 0 && applyWire(t7, wSpent, 6).reason === 'no-bends');
+// Live season (VIII): the 5th cut turns the season on the apex.
+const t8 = TREES[7];
+let s8 = createState(t8);
+s8 = applyWire(t8, s8, 5).state;
+const seasonEvents = [];
+for (const pad of [5, 5, 6, 6, 4]) {
+  const r = applyTrim(t8, s8, pad);
+  seasonEvents.push(r.season);
+  s8 = r.state;
+}
+check('season fires only on the 5th cut, apex named',
+  seasonEvents.slice(0, 4).every((e) => e === null) &&
+  !!seasonEvents[4] &&
+  [...seasonEvents[4].fed, ...seasonEvents[4].absorbed].join(',') === '8',
+  JSON.stringify(seasonEvents));
+// Live roots (IX): ideal trims strain, zero denies, repot restores.
+const t9 = TREES[8];
+let s9 = createState(t9);
+check('IX roots start at health 3', s9.rootHealth === 3);
+s9 = { ...s9, rootHealth: 0 };
+const idealPad = s9.densities.indexOf(1);
+check('ideal trim denied when roots spent',
+  applyTrim(t9, s9, idealPad).reason === 'roots');
+check('legal trims exclude ideal pads when roots spent',
+  legalTrims(t9, s9).every((i) => s9.densities[i] === 2));
+const repotted = applyRepot(t9, s9);
+check('repot restores 3 health and costs a cut',
+  repotted.ok && repotted.state.rootHealth === 3 && repotted.state.cuts === 1);
+check('repot denied when roots sound',
+  applyRepot(t9, { ...createState(t9), rootHealth: ROOT_HEALTH_MAX }).reason === 'sound');
+check('repot denied on a sleeping tree', applyRepot(t1, s0).reason === 'no-roots');
 
 console.log('smoke: ' + passed + ' passed, ' + failed + ' failed');
 process.exit(failed ? 1 : 0);

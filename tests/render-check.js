@@ -1,9 +1,10 @@
-// The Bonsai Master's Bench v0.3.0 — headless render check.
-// Captures menu / tree I / mid-shape / win / fail / tree III / VI / XII /
-// portrait / wide and asserts version, menu entries, sealed
-// system chips, settings, sparse denial, keyboard focus, the
-// solver-line win at par rank S, greedy fail on tree II, the
-// deep link, and no page errors.
+// The Bonsai Master's Bench v0.4.0 — headless render check.
+// Captures menu / tree I / mid-shape / win / fail / tree III / VI /
+// VII / IX / XII / portrait / wide and asserts version, menu
+// entries, live system chips, settings, sparse denial, keyboard
+// focus, the solver-line win at par rank S, greedy fail on tree
+// II, wire bend, season turning, roots denial + repot, the deep
+// link, and no page errors.
 import path from 'node:path';
 import { launchGame, makeChecker, GAME_DIR } from './browser-harness.js';
 
@@ -14,7 +15,7 @@ const { page } = game;
 try {
   await game.goto('');
   const version = await page.evaluate(() => window.__bonsai.version);
-  check('hook version 0.3.0', version === '0.3.0', version);
+  check('hook version 0.4.0', version === '0.4.0', version);
   check('menu mode at boot', await page.evaluate(() => window.__bonsai.mode()) === 'menu');
   const menuText = await page.evaluate(() => document.getElementById('menu').innerText);
   check('menu title', menuText.includes('Bonsai'));
@@ -25,10 +26,10 @@ try {
   check('menu has 12 open + 0 sealed entries', await page.evaluate(() =>
     document.querySelectorAll('#tree-list .tree-entry').length === 12 &&
     document.querySelectorAll('#tree-list .tree-entry.sealed').length === 0));
-  check('menu sign-only system chips',
-    menuText.includes('Copper wire — sign only from tree VII, still sealed') &&
-    menuText.includes('Turning season — sign only from tree VIII, still sealed') &&
-    menuText.includes('Shallow roots — sign only from tree IX, still sealed'));
+  check('menu system wake chips',
+    menuText.includes('Copper wire — wakes in tree VII') &&
+    menuText.includes('Turning season — wakes in tree VIII') &&
+    menuText.includes('Shallow roots — wakes in tree IX'));
   const settings = await page.evaluate(() => window.__bonsai.settings());
   check('settings present', typeof settings.shake === 'boolean' &&
     typeof settings.flash === 'boolean' && typeof settings.volume === 'number',
@@ -149,41 +150,119 @@ try {
     document.getElementById('hover-note').textContent.includes('Pad 1')));
   await game.shot(path.join(shots, 'tree4.png'));
 
-  // Tree XII (climax): all three signs named, solver line
-  // 0,0,2,2,3,1,8,7,6,7,8 wins at par 11 rank S.
+  // Tree XII (climax): all three systems live, solver line
+  // W4 T1 W5 T0 T0 T2 R T2 T1 T8 T8 T7 wins at par 10 rank S.
   await game.goto('?level=12');
   await page.waitForTimeout(600);
   state = await page.evaluate(() => window.__bonsai.state());
-  check('deep link level=12, par 11 budget 15',
-    state.tree === 12 && state.par === 11 && state.budget === 15,
+  check('deep link level=12, par 10 budget 14, roots health 2',
+    state.tree === 12 && state.par === 10 && state.budget === 14 &&
+    state.rootHealth === 2 && state.bendsLeft === 2 && state.seasonIn === 5,
     JSON.stringify(state));
-  check('tree XII all three sign chips, sign only', await page.evaluate(() => {
+  check('tree XII live system chips owned by each system', await page.evaluate(() => {
     const t = document.getElementById('rule-chips').innerText;
-    return (t.match(/sign only/g) || []).length === 3 &&
-      !t.includes('sealed until');
+    return t.includes('Copper wire — bend the West fork join (B)') &&
+      t.includes('Turning season — Apex grows in 5 cuts') &&
+      t.includes('Shallow roots') && t.includes('repot (R)');
   }));
   await game.shot(path.join(shots, 'tree12.png'));
-  for (const pad of [0, 0, 2, 2, 3, 1, 8, 7, 6, 7, 8]) {
-    await page.evaluate((i) => window.__bonsai.trimPad(i), pad);
+  for (const act of ['W4', 'T1', 'W5', 'T0', 'T0', 'T2', 'R', 'T2', 'T1', 'T8', 'T8', 'T7']) {
+    await page.evaluate((a) => {
+      if (a === 'R') return window.__bonsai.repot();
+      if (a[0] === 'W') return window.__bonsai.wirePad(Number(a[1]));
+      return window.__bonsai.trimPad(Number(a[1]));
+    }, act);
     await page.waitForTimeout(200);
   }
   state = await page.evaluate(() => window.__bonsai.state());
-  check('tree XII won at par rank S',
-    state.status === 'won' && state.rank === 'S' && state.cuts === 11,
+  check('tree XII won at par rank S with bends + repot',
+    state.status === 'won' && state.rank === 'S' && state.cuts === 10 &&
+    state.bendsUsed === 2 && state.repots === 1,
     JSON.stringify(state));
   await page.waitForTimeout(1100);
   await game.shot(path.join(shots, 'tree12-win.png'));
 
-  // Tree VII: wire sign chip on the crown join.
+  // Tree VII: wire live — bend by keyboard (B then number key),
+  // solver line T3 W6 T0 T3 T6 T3 T1 wins at par 6.
   await page.evaluate(() => window.__bonsai.startLevel(7));
   await page.waitForTimeout(600);
   state = await page.evaluate(() => window.__bonsai.state());
-  check('tree VII par 6 budget 10, 8 pads',
-    state.par === 6 && state.budget === 10 && state.densities.length === 8);
-  check('tree VII wire sign chip', await page.evaluate(() =>
-    document.getElementById('rule-chips').innerText
-      .includes('Copper rings on the crown join — sign only')));
+  check('tree VII par 6 budget 10, 8 pads, two bends',
+    state.par === 6 && state.budget === 10 && state.densities.length === 8 &&
+    state.bendsLeft === 2 && state.wirePartner === 4);
+  check('tree VII live wire chip, season/roots sealed chips', await page.evaluate(() => {
+    const t = document.getElementById('rule-chips').innerText;
+    return t.includes('Copper wire — bend the West crown join (B)') &&
+      t.includes('Turning season — sealed until tree VIII') &&
+      t.includes('Shallow roots — sealed until tree IX');
+  }));
   await game.shot(path.join(shots, 'tree7.png'));
+  await page.evaluate(() => window.__bonsai.trimPad(3));
+  await page.waitForTimeout(250);
+  await page.keyboard.press('b');
+  await page.waitForTimeout(200);
+  check('B arms wire mode', await page.evaluate(() =>
+    window.__bonsai.state().wireMode === true));
+  await page.keyboard.press('7'); // bend join to pad 7 (north crown)
+  await page.waitForTimeout(300);
+  state = await page.evaluate(() => window.__bonsai.state());
+  check('keyboard bend moved the join, no cut spent',
+    state.wirePartner === 6 && state.bendsLeft === 1 && state.cuts === 1 &&
+    state.edges.some(([a, b]) => a === 3 && b === 6),
+    JSON.stringify(state));
+  check('bend named in readout', await page.evaluate(() =>
+    document.getElementById('readout').textContent.includes('copper wire bends')));
+  await game.shot(path.join(shots, 'tree7-wire.png'));
+  for (const pad of [0, 3, 6, 3, 1]) {
+    await page.evaluate((i) => window.__bonsai.trimPad(i), pad);
+    await page.waitForTimeout(200);
+  }
+  state = await page.evaluate(() => window.__bonsai.state());
+  check('tree VII won at par rank S',
+    state.status === 'won' && state.rank === 'S' && state.cuts === 6,
+    JSON.stringify(state));
+
+  // Tree VIII: season turns on the 5th cut and is named.
+  await page.evaluate(() => window.__bonsai.startLevel(8));
+  await page.waitForTimeout(500);
+  const seasonEv = await page.evaluate(() => {
+    window.__bonsai.wirePad(5);
+    const evs = [];
+    for (const pad of [5, 5, 6, 6, 4]) evs.push(window.__bonsai.trimPad(pad));
+    return evs.map((e) => e.season);
+  });
+  check('season event only on 5th cut, apex fed/absorbed named',
+    seasonEv.slice(0, 4).every((e) => e === null) && !!seasonEv[4] &&
+    [...seasonEv[4].fed, ...seasonEv[4].absorbed].includes(8),
+    JSON.stringify(seasonEv));
+  check('season turning named in readout', await page.evaluate(() =>
+    document.getElementById('readout').textContent.includes('season turns')));
+
+  // Tree IX: roots strain, denial at zero, repot by R key.
+  await page.evaluate(() => window.__bonsai.startLevel(9));
+  await page.waitForTimeout(500);
+  state = await page.evaluate(() => window.__bonsai.state());
+  check('tree IX roots health 3, repot button shown',
+    state.rootHealth === 3 && await page.evaluate(() =>
+      !document.getElementById('repot-btn').classList.contains('hidden')));
+  await game.shot(path.join(shots, 'tree9.png'));
+  const rootsEv = await page.evaluate(() => {
+    // solver line W7 T2 T1 T3 drains roots to 0, then R repots
+    window.__bonsai.wirePad(7);
+    const evs = [2, 1, 3].map((p) => window.__bonsai.trimPad(p));
+    return evs.map((e) => ({ stress: e.rootStress, health: e.rootHealth }));
+  });
+  check('ideal trims strain roots to zero',
+    rootsEv.every((e) => e.stress) && rootsEv[2].health === 0,
+    JSON.stringify(rootsEv));
+  await page.keyboard.press('r');
+  await page.waitForTimeout(300);
+  state = await page.evaluate(() => window.__bonsai.state());
+  check('R repots: health restored, cut spent',
+    state.rootHealth === 3 && state.cuts === 4 && state.repots === 1,
+    JSON.stringify(state));
+  check('repot named in readout', await page.evaluate(() =>
+    document.getElementById('readout').textContent.includes('Fresh clay')));
 
   // Pause + mute keys.
   await page.keyboard.press('p');
