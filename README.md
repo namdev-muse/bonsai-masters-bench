@@ -25,7 +25,7 @@ cut budget runs out.
 - Win by bringing every pad to ideal inside the cut budget.
   Rank **S** at par, **A** within two cuts of par, **B** inside the
   budget. Best ranks are stamped on the scroll.
-- **Shift+R** begins the tree anew, **P** rests the shears (pause),
+- **Shift+R** twice begins the tree anew (a shifted repot can never reset a run), **P** rests the shears (pause),
   **M** mutes, **Esc** returns to the hanging scroll.
 - Three systems wake as the scroll deepens. The **copper wire**
   (from VII) rings one branch join: press **B** and click a pad to
@@ -99,10 +99,12 @@ npm run serve         # local server on port 8997
 
 ## Version
 
-v0.4.0 — M4: the depth systems unsealed — copper wire bends from
-VII, the turning season from VIII, shallow roots and repotting
-from IX, combined X–XII, each load-bearing by solver ablation;
-VII–XII re-certified at par 6 / 8 / 8 / 9 / 8 / 10. See
+v0.5.0 — M5: the PEAK graphics and menu pass — needle-textured
+pads with olive-gold tips instead of a gold cap, layered garden
+pines, one sun, crackle-glaze celadon with a maker's seal,
+image-based morning light, compact HUD scroll. M4 unsealed the
+depth systems (wire VII, season VIII, roots IX, combined
+X–XII, each load-bearing by solver ablation). See
 `docs/DEVLOG.md`.
 
 MIT licensed. Built by Iggy for Nam under the GitHub account

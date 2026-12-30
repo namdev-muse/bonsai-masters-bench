@@ -6,9 +6,12 @@
 <title>The Bonsai Master's Bench</title>
 <meta name="description" content="A 3D bonsai shaping puzzle. Trim a foliage pad and its neighbours drink the vigor — bring every pad to ideal before the cuts run out.">
 <link rel="icon" href="favicon.svg">
-<link rel="stylesheet" href="style.css?v=0.4.0">
+<link rel="stylesheet" href="style.css?v=0.5.0">
 <script type="importmap">
-{ "imports": { "three": "https://unpkg.com/three@0.160.0/build/three.module.js" } }
+{ "imports": {
+  "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+  "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+} }
 </script>
 </head>
 <body>
@@ -47,7 +50,7 @@
   <nav id="controls" aria-label="Bench controls">
     <button id="bend-btn" class="bench-btn hidden" title="Bend the copper join (B)"><span>Bend wire</span><kbd>B</kbd></button>
     <button id="repot-btn" class="bench-btn hidden" title="Repot the roots — costs a cut (R)"><span>Repot</span><kbd>R</kbd></button>
-    <button id="restart-btn" class="bench-btn" title="Begin the tree anew (Shift+R)"><span>Anew</span><kbd>⇧R</kbd></button>
+    <button id="restart-btn" class="bench-btn" title="Begin the tree anew (Shift+R twice)"><span>Anew</span><kbd>⇧R</kbd></button>
     <button id="pause-btn" class="bench-btn" title="Rest the shears (P)"><span>Rest</span><kbd>P</kbd></button>
     <button id="mute-btn" class="bench-btn" title="Sound (M)"><span>Sound</span><kbd>M</kbd></button>
     <button id="menu-btn" class="bench-btn" title="Hanging scroll (Esc)"><span>Scroll</span><kbd>Esc</kbd></button>
@@ -107,7 +110,7 @@
         it and lights the neighbours a cut would feed — never which
         pad to choose. Rank <strong>S</strong> at par, <strong>A</strong>
         within two cuts, <strong>B</strong> inside the budget.
-        <strong>Shift+R</strong> begins anew, <strong>P</strong> rests
+        <strong>Shift+R</strong> twice begins anew, <strong>P</strong> rests
         the shears, <strong>M</strong> mutes, <strong>Esc</strong>
         returns to this scroll.</p>
       <p>Three systems wake as the scroll deepens. The
@@ -133,6 +136,6 @@
   </section>
 </div>
 
-<script type="module" src="game.js?v=0.4.0"></script>
+<script type="module" src="game.js?v=0.5.0"></script>
 </body>
 </html>

@@ -1,14 +1,15 @@
-// The Bonsai Master's Bench v0.4.0 — Three.js bench scene.
+// The Bonsai Master's Bench v0.5.0 — Three.js bench scene.
 // Trim a foliage pad: it thins by one, each joined neighbour
 // grows by one. Pure rules live in physics.js; this file owns
 // rendering, input, sound and the hanging-scroll UI.
 import * as THREE from 'three';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import {
   VERSION, TREES, SEALED_TREES, DENSITY_NAMES, SYSTEMS, SYSTEM_WAKES,
   SEASON_EVERY, ROOT_HEALTH_MAX, REPOT_RESTORE,
   treeById, neighboursOf, createState, legalTrims, applyTrim,
   applyWire, applyRepot, systemsOf, sunniestPads,
-} from './physics.js?v=0.4.0';
+} from './physics.js?v=0.5.0';
 
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -100,19 +101,26 @@ renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.12;
+renderer.toneMappingExposure = 1.08;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0xe6e8d2);
-scene.fog = new THREE.Fog(0xe6e8d2, 20, 42);
+scene.fog = new THREE.Fog(0xe6e8d2, 22, 46);
+// image-based morning light so celadon, copper and steel have
+// something real to reflect (M5 lighting depth)
+{
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+  pmrem.dispose();
+}
 const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 120);
 const camTarget = new THREE.Vector3(0, 2.25, 0);
 let camDist = 12, camShake = 0, treeOffsetX = 1.7, treeOffsetTarget = 1.7;
 let camTargetY = 2.25, camTargetYGoal = 2.25, camDistScale = 1, camDistScaleGoal = 1;
 let currentSpanX = 5, currentTopY = 5;
 
-const hemi = new THREE.HemisphereLight(0xfff3d8, 0x5d7050, 1.05);
+const hemi = new THREE.HemisphereLight(0xfff3d8, 0x5d7050, 0.72);
 scene.add(hemi);
 const sun = new THREE.DirectionalLight(0xffe3b0, 2.9);
 sun.position.set(7, 11, 6);
@@ -121,6 +129,8 @@ sun.shadow.mapSize.set(2048, 2048);
 sun.shadow.camera.left = -9; sun.shadow.camera.right = 9;
 sun.shadow.camera.top = 10; sun.shadow.camera.bottom = -6;
 sun.shadow.bias = -0.0004;
+sun.shadow.normalBias = 0.03;
+sun.shadow.radius = 4;
 scene.add(sun);
 const rim = new THREE.DirectionalLight(0xbcd4c8, 0.85);
 rim.position.set(-8, 5, -6);
@@ -128,6 +138,14 @@ scene.add(rim);
 const benchGlow = new THREE.PointLight(0xffe8bc, 14, 14, 1.9);
 benchGlow.position.set(0, 3.4, 4.5);
 scene.add(benchGlow);
+// warm lantern practical, right of the bench — a second depth cue
+const lanternGlow = new THREE.PointLight(0xffc978, 9, 11, 1.9);
+lanternGlow.position.set(6.4, -1.1, -2.7);
+scene.add(lanternGlow);
+// cool garden fill from the west so shadow sides keep their form
+const gardenFill = new THREE.DirectionalLight(0xcfe0d2, 0.5);
+gardenFill.position.set(-9, 4, 7);
+scene.add(gardenFill);
 
 canvas.addEventListener('webglcontextlost', (ev) => {
   ev.preventDefault();
@@ -189,7 +207,39 @@ const celadonTex = canvasTexture((ctx, w, h) => {
   for (const y of [h * 0.24, h * 0.3, h * 0.78]) {
     ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke();
   }
+  // crackle glaze: a fine crazed network + vertical drip streaks
+  ctx.strokeStyle = 'rgba(240,248,238,.28)'; ctx.lineWidth = 1;
+  for (let i = 0; i < 130; i++) {
+    const x = rnd() * w, y = rnd() * h;
+    ctx.beginPath(); ctx.moveTo(x, y);
+    ctx.lineTo(x + (rnd() - 0.5) * 26, y + (rnd() - 0.5) * 18);
+    ctx.lineTo(x + (rnd() - 0.5) * 40, y + (rnd() - 0.5) * 30);
+    ctx.stroke();
+  }
+  for (let i = 0; i < 26; i++) {
+    const x = rnd() * w;
+    const drip = ctx.createLinearGradient(0, 0, 0, h);
+    drip.addColorStop(0, 'rgba(52,84,66,.20)');
+    drip.addColorStop(1, 'rgba(52,84,66,0)');
+    ctx.fillStyle = drip;
+    ctx.fillRect(x, 0, 2 + rnd() * 4, h * (0.35 + rnd() * 0.6));
+  }
 });
+// Pine-needle speckle, near-white so density colours tint it:
+// pads read as needle clusters, not flat blobs (M5 hero pass).
+const needleTex = canvasTexture((ctx, w, h) => {
+  ctx.fillStyle = '#e8ece2'; ctx.fillRect(0, 0, w, h);
+  const rnd = seeded(101);
+  for (let i = 0; i < 5200; i++) {
+    const x = rnd() * w, y = rnd() * h, a = rnd() * Math.PI;
+    ctx.strokeStyle = rnd() > 0.45 ? 'rgba(70,90,70,.55)' : 'rgba(255,255,250,.6)';
+    ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(x, y);
+    ctx.lineTo(x + Math.cos(a) * 7, y + Math.sin(a) * 7);
+    ctx.stroke();
+  }
+});
+needleTex.repeat.set(2, 2);
 const mossTex = canvasTexture((ctx, w, h) => {
   ctx.fillStyle = '#5d7d46'; ctx.fillRect(0, 0, w, h);
   const rnd = seeded(41);
@@ -217,8 +267,11 @@ const shojiTex = canvasTexture((ctx, w, h) => {
   const grad = ctx.createLinearGradient(0, 0, 0, h);
   grad.addColorStop(0, '#f6ecd2'); grad.addColorStop(0.6, '#e9e4c6'); grad.addColorStop(1, '#d8dcbc');
   ctx.fillStyle = grad; ctx.fillRect(0, 0, w, h);
-  ctx.fillStyle = 'rgba(230,170,96,.75)';
-  ctx.beginPath(); ctx.arc(w * 0.78, h * 0.22, 34, 0, 7); ctx.fill();
+  // no painted sun: the season's low sun is the only disc (M5)
+  const glow = ctx.createRadialGradient(w * 0.8, h * 0.16, 10, w * 0.8, h * 0.16, 190);
+  glow.addColorStop(0, 'rgba(246,205,140,.55)');
+  glow.addColorStop(1, 'rgba(246,205,140,0)');
+  ctx.fillStyle = glow; ctx.fillRect(0, 0, w, h);
   ctx.fillStyle = 'rgba(125,155,106,.4)';
   ctx.beginPath();
   ctx.moveTo(0, h * 0.82);
@@ -230,11 +283,19 @@ const shojiTex = canvasTexture((ctx, w, h) => {
     ctx.strokeStyle = 'rgba(46,74,56,.75)'; ctx.lineWidth = 7 * ps; ctx.lineCap = 'round';
     ctx.beginPath(); ctx.moveTo(w * px, h);
     ctx.quadraticCurveTo(w * px + 14 * ps, h * 0.68, w * px - 8 * ps, h * 0.44); ctx.stroke();
-    ctx.fillStyle = 'rgba(46,93,67,.78)';
-    for (let i = 0; i < 7; i++) {
+    // needle clusters: many small strokes, never flat discs
+    for (let i = 0; i < 9; i++) {
       const cx = w * px + (rnd() - 0.5) * 130 * ps;
       const cy = h * (0.3 + rnd() * 0.24);
-      ctx.beginPath(); ctx.ellipse(cx, cy, (44 + rnd() * 40) * ps, (13 + rnd() * 9) * ps, (rnd() - 0.5) * 0.5, 0, 7); ctx.fill();
+      for (let n = 0; n < 190; n++) {
+        const a = rnd() * Math.PI * 2, r = Math.sqrt(rnd());
+        const x = cx + Math.cos(a) * r * 52 * ps, y = cy + Math.sin(a) * r * 15 * ps;
+        ctx.strokeStyle = rnd() > 0.4 ? 'rgba(38,78,54,.92)' : 'rgba(74,112,78,.85)';
+        ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.moveTo(x, y);
+        ctx.lineTo(x + (rnd() - 0.5) * 12 * ps, y + 5 * ps + rnd() * 6 * ps);
+        ctx.stroke();
+      }
     }
   }
   ctx.strokeStyle = 'rgba(95,60,34,.5)'; ctx.lineWidth = 5;
@@ -248,23 +309,26 @@ const shojiTex = canvasTexture((ctx, w, h) => {
 shojiTex.wrapS = shojiTex.wrapT = THREE.ClampToEdgeWrapping;
 
 const MAT = {
-  bark: new THREE.MeshStandardMaterial({ map: barkTex, roughness: 0.95 }),
+  bark: new THREE.MeshStandardMaterial({ map: barkTex, roughness: 0.95, envMapIntensity: 0.3 }),
   deadwood: new THREE.MeshStandardMaterial({ color: 0xd8cdb4, roughness: 0.9 }),
-  cedar: new THREE.MeshStandardMaterial({ map: cedarTex, roughness: 0.85 }),
-  cedarDark: new THREE.MeshStandardMaterial({ color: 0x6e4626, roughness: 0.9 }),
-  celadon: new THREE.MeshStandardMaterial({ map: celadonTex, roughness: 0.32, metalness: 0.05 }),
+  cedar: new THREE.MeshStandardMaterial({ map: cedarTex, roughness: 0.85, envMapIntensity: 0.3 }),
+  cedarDark: new THREE.MeshStandardMaterial({ color: 0x6e4626, roughness: 0.9, envMapIntensity: 0.3 }),
+  celadon: new THREE.MeshPhysicalMaterial({
+    map: celadonTex, roughness: 0.22, metalness: 0.02,
+    clearcoat: 0.65, clearcoatRoughness: 0.35, envMapIntensity: 0.85,
+  }),
   soil: new THREE.MeshStandardMaterial({ color: 0x3d2f22, roughness: 1 }),
-  moss: new THREE.MeshStandardMaterial({ map: mossTex, roughness: 1 }),
-  stone: new THREE.MeshStandardMaterial({ color: 0x8d9186, roughness: 0.95, flatShading: true }),
-  copper: new THREE.MeshStandardMaterial({ color: 0xb0703c, roughness: 0.38, metalness: 0.75 }),
-  steel: new THREE.MeshStandardMaterial({ color: 0xc9ced2, roughness: 0.28, metalness: 0.85 }),
+  moss: new THREE.MeshStandardMaterial({ map: mossTex, roughness: 1, envMapIntensity: 0.25 }),
+  stone: new THREE.MeshStandardMaterial({ color: 0x8d9186, roughness: 0.95, flatShading: true, envMapIntensity: 0.4 }),
+  copper: new THREE.MeshStandardMaterial({ color: 0xb0703c, roughness: 0.34, metalness: 0.85, envMapIntensity: 1.1 }),
+  steel: new THREE.MeshStandardMaterial({ color: 0xc9ced2, roughness: 0.24, metalness: 0.9, envMapIntensity: 1.1 }),
   vermilion: new THREE.MeshStandardMaterial({ color: 0xc73e2c, roughness: 0.55 }),
   gold: new THREE.MeshStandardMaterial({ color: 0xc49a3f, roughness: 0.4, metalness: 0.5 }),
   bamboo: new THREE.MeshStandardMaterial({ color: 0xb5a06a, roughness: 0.85 }),
-  gravel: new THREE.MeshStandardMaterial({ map: gravelTex, roughness: 1 }),
-  shoji: new THREE.MeshStandardMaterial({ map: shojiTex, roughness: 1 }),
-  pineDark: new THREE.MeshStandardMaterial({ color: 0x2c4f3c, roughness: 1, flatShading: true }),
-  pineMid: new THREE.MeshStandardMaterial({ color: 0x3c6b4c, roughness: 1, flatShading: true }),
+  gravel: new THREE.MeshStandardMaterial({ map: gravelTex, roughness: 1, envMapIntensity: 0.15 }),
+  shoji: new THREE.MeshStandardMaterial({ map: shojiTex, roughness: 1, envMapIntensity: 0.08 }),
+  pineDark: new THREE.MeshStandardMaterial({ color: 0x2c4f3c, map: needleTex, roughness: 1, flatShading: true, envMapIntensity: 0.3 }),
+  pineMid: new THREE.MeshStandardMaterial({ color: 0x3c6b4c, map: needleTex, roughness: 1, flatShading: true, envMapIntensity: 0.3 }),
 };
 function shadowed(mesh) { mesh.castShadow = true; mesh.receiveShadow = true; return mesh; }
 function cylinderBetween(a, b, radius, mat, radial = 7) {
@@ -337,12 +401,30 @@ scene.add(room);
       pine.add(cylinderBetween(trunkPts[i], trunkPts[i + 1], 0.24 * s, MAT.bark));
     }
     const prnd = seeded(Math.floor(x * 10) + 200);
-    for (let i = 0; i < 8; i++) {
-      const blob = shadowed(new THREE.Mesh(new THREE.IcosahedronGeometry(1, 1),
-        i % 2 ? MAT.pineDark : MAT.pineMid));
-      blob.scale.set((1.05 + prnd() * 0.7) * s, 0.52 * s, (0.85 + prnd() * 0.5) * s);
-      blob.position.set((prnd() - 0.5) * 2.5 * s, (3.9 + prnd() * 1.9) * s, (prnd() - 0.5) * 1.2);
-      pine.add(blob);
+    // layered needle clusters on branch arms — authored pads at
+    // garden scale, not flat discs (M5 world pass)
+    for (let tier = 0; tier < 4; tier++) {
+      const ty = (3.7 + tier * 0.62) * s;
+      const spread = (1.9 - tier * 0.34) * s;
+      for (const side of [-1, 1]) {
+        const tip = V3(side * spread * (0.55 + prnd() * 0.3), ty, (prnd() - 0.5) * 0.7);
+        const arm = cylinderBetween(V3(0, ty - 0.35 * s, 0), tip, 0.07 * s, MAT.bark, 6);
+        arm.castShadow = false;
+        pine.add(arm);
+        for (let i = 0; i < 4; i++) {
+          const blob = shadowed(new THREE.Mesh(new THREE.IcosahedronGeometry(1, 1),
+            (i + tier) % 2 ? MAT.pineDark : MAT.pineMid));
+          const r = (0.42 + prnd() * 0.3) * s;
+          blob.scale.set(r * 1.5, r * 0.62, r * 1.15);
+          blob.position.set(
+            tip.x + (prnd() - 0.5) * 0.9 * s,
+            ty + (prnd() - 0.5) * 0.3 * s,
+            tip.z + (prnd() - 0.5) * 0.6);
+          blob.rotation.y = prnd() * Math.PI;
+          blob.castShadow = false;
+          pine.add(blob);
+        }
+      }
     }
     pine.position.set(x, -3.42, z);
     room.add(pine);
@@ -441,11 +523,11 @@ let edgeMeshes = [];  // { a, b, mat }
 let edgeGroup = null; // branch joins + copper rings, rebuilt on a bend
 let focusRing = null;
 let hoverRing = null;
-const DENSITY_SCALE = [0.6, 1.0, 1.34];
+const DENSITY_SCALE = [0.58, 0.97, 1.22]; // M5: pads stay separate
 const DENSITY_COLORS = [
   [0x9db877, 0xb3c48a, 0xc4d29a], // sparse: pale new growth
   [0x2e5d43, 0x3c7350, 0x4a8560], // ideal: ink-pine
-  [0x17382a, 0x1f4a36, 0x9a8438], // overgrown: deep shade, gold tips
+  [0x17382a, 0x1f4a36, 0x7d7434], // overgrown: deep shade, olive-gold tips
 ];
 
 function buildPotAndTrunk(tree) {
@@ -466,6 +548,23 @@ function buildPotAndTrunk(tree) {
     foot.position.set(x, -1.62, z);
     g.add(foot);
   }
+  // incised band + vermilion maker's seal on the pot front
+  const band = shadowed(new THREE.Mesh(new THREE.TorusGeometry(2.47, 0.035, 8, 48), MAT.celadon));
+  band.rotation.x = Math.PI / 2;
+  band.position.y = -0.62;
+  band.scale.set(1, 0.78, 1);
+  g.add(band);
+  const seal = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.3, 0.04), MAT.vermilion);
+  seal.position.set(-1.72, -1.02, 1.45);
+  seal.rotation.y = -0.85;
+  g.add(seal);
+  // soft contact shadow so the pot sits on the cedar, not over it
+  const contact = new THREE.Mesh(new THREE.CircleGeometry(2.75, 36),
+    new THREE.MeshBasicMaterial({ color: 0x2c2114, transparent: true, opacity: 0.28, depthWrite: false }));
+  contact.rotation.x = -Math.PI / 2;
+  contact.position.y = -1.53;
+  contact.scale.set(1, 0.78, 1);
+  g.add(contact);
   const soil = shadowed(new THREE.Mesh(new THREE.CylinderGeometry(2.32, 2.32, 0.16, 36), MAT.soil));
   soil.position.y = -0.42;
   soil.scale.z = 0.78;
@@ -539,11 +638,11 @@ function trunkAnchor(trunkPts, padY) {
 function makePad(tree, pad, index) {
   const group = new THREE.Group();
   group.position.set(pad.x, pad.y, pad.z);
-  const matA = new THREE.MeshStandardMaterial({ roughness: 0.95, flatShading: true });
-  const matB = new THREE.MeshStandardMaterial({ roughness: 0.95, flatShading: true });
+  const matA = new THREE.MeshStandardMaterial({ map: needleTex, roughness: 0.95, flatShading: true, envMapIntensity: 0.35 });
+  const matB = new THREE.MeshStandardMaterial({ map: needleTex, roughness: 0.95, flatShading: true, envMapIntensity: 0.35 });
   // outer-ring tips: gold-olive when overgrown, so overgrown reads
   // at a glance against ideal ink-pine (M1 playtest caveat)
-  const matTip = new THREE.MeshStandardMaterial({ roughness: 0.9, flatShading: true });
+  const matTip = new THREE.MeshStandardMaterial({ map: needleTex, roughness: 0.9, flatShading: true, envMapIntensity: 0.35 });
   const rnd = seeded(1000 + tree.id * 101 + index * 17);
   const blobs = [];
   const layout = [
@@ -681,7 +780,7 @@ function buildSystemSigns(tree) {
     const top = tree.pads.reduce((a, b) => (b.y > a.y ? b : a));
     const sunDisc = new THREE.Mesh(new THREE.CircleGeometry(0.6, 32),
       new THREE.MeshStandardMaterial({
-        color: 0xf2c063, emissive: 0xd98a2b, emissiveIntensity: 0.85,
+        color: 0xeaa94e, emissive: 0xc97a1e, emissiveIntensity: 1.25, envMapIntensity: 0.2,
         transparent: true, opacity: 0.92,
       }));
     // sun sits opposite the apex so it never swallows a pad
@@ -720,7 +819,7 @@ function syncPadVisuals(state, snap = false) {
     pm.matTip.color.setHex(DENSITY_COLORS[d][2]);
     pm.blobs.forEach((blob) => {
       const outer = blob.userData.outer;
-      const s = outer ? [0.25, 0.72, 1.15][d] : 1;
+      const s = outer ? [0.2, 0.55, 0.8][d] : 1; // tips, not a cap (M5)
       blob.userData.densityScale = s;
     });
     pm.pips.forEach((pip, k) => {
@@ -809,6 +908,7 @@ let current = null; // { tree, state }
 let focusPad = 0;
 let hoverPad = -1;
 let wireMode = false; // choosing a pad to bend the copper join to
+let anewArmed = false; // Shift+R confirm; any play disarms (M5)
 let endTimer = null;
 
 const SYSTEM_LABEL = { wire: 'Copper wire', seasons: 'Turning season', roots: 'Shallow roots' };
@@ -848,7 +948,8 @@ function renderChips(el, tree = null, state = null) {
       } else if (name === 'roots') {
         const pips = '●'.repeat(state.rootHealth) +
           '○'.repeat(Math.max(0, ROOT_HEALTH_MAX - state.rootHealth));
-        chip.innerHTML = '<span class="q">♧</span>Shallow roots ' + pips +
+        chip.innerHTML = '<span class="q">♧</span>Shallow roots — health ' +
+          state.rootHealth + ' of ' + ROOT_HEALTH_MAX + ' ' + pips +
           ' · repot (R) +' + REPOT_RESTORE + ', costs a cut';
         chip.title = 'Repot: restore root health, costs one cut';
         chip.addEventListener('click', () => tryRepot());
@@ -971,10 +1072,11 @@ function updateFraming() {
 }
 // wide trees slide right so the west pads clear the scroll
 function playOffset() {
-  return (window.innerWidth > 900 ? 0.95 : 0) +
-    Math.max(0, currentSpanX - 6.4) * 0.4;
+  return (window.innerWidth > 900 ? 1.45 : 0) +
+    Math.max(0, currentSpanX - 6.2) * 0.65;
 }
 function startTree(id) {
+  anewArmed = false;
   const tree = treeById(id);
   if (!tree) return false;
   clearTimeout(endTimer);
@@ -1051,6 +1153,7 @@ function endTree() {
   endTimer = setTimeout(() => $('endcard').classList.remove('hidden'), 950);
 }
 function tryTrim(i) {
+  anewArmed = false;
   if (!current || mode !== 'playing') return { ok: false, reason: 'not-playing' };
   const { tree, state } = current;
   const result = applyTrim(tree, state, i);
@@ -1146,6 +1249,7 @@ function toggleWireMode(force = null) {
   return wireMode;
 }
 function tryWire(i) {
+  anewArmed = false;
   if (!current || mode !== 'playing') return { ok: false, reason: 'not-playing' };
   const { tree, state } = current;
   const result = applyWire(tree, state, i);
@@ -1182,6 +1286,7 @@ function tryWire(i) {
   };
 }
 function tryRepot() {
+  anewArmed = false;
   if (!current || mode !== 'playing') return { ok: false, reason: 'not-playing' };
   const { tree, state } = current;
   const result = applyRepot(tree, state);
@@ -1321,6 +1426,14 @@ document.addEventListener('keydown', (ev) => {
   if (key === 'm' || key === 'M') { toggleMute(); return; }
   if (key === 'p' || key === 'P') { togglePause(); return; }
   if (ev.shiftKey && (key === 'R' || key === 'r')) {
+    // double-press guard: a shifted repot must never reset a run;
+    // any trim / bend / repot disarms, so only a deliberate pair fires
+    if (current && mode === 'playing' && !anewArmed) {
+      anewArmed = true;
+      readout('Begin ' + current.tree.name + ' anew? Press Shift+R again to confirm — plain R repots.');
+      return;
+    }
+    anewArmed = false;
     if (current) { sfx.click(); startTree(current.tree.id); }
     return;
   }
@@ -1497,7 +1610,7 @@ function animate(now) {
     Math.sin(t * 0.11) * 0.55 + (Math.random() - 0.5) * shakeAmp,
     camTargetY + 1.15 + Math.sin(t * 0.09) * 0.18 + (Math.random() - 0.5) * shakeAmp,
     camDist * camDistScale);
-  camera.lookAt(camTarget.x + treeOffsetX * 0.55, camTargetY, 0);
+  camera.lookAt(camTarget.x + treeOffsetX * 0.38, camTargetY, 0);
   renderer.render(scene, camera);
 }
 requestAnimationFrame(animate);
