@@ -1,6 +1,6 @@
-// The Bonsai Master's Bench v0.2.0 — bot certification.
+// The Bonsai Master's Bench v0.3.0 — bot certification.
 // Solver wins at par rank S on every tree; random legal trimming
-// wins at most 5% on II/III; greedy trim-the-fullest fails II-VI; no-input fails everywhere. Deterministic seeded RNG.
+// wins at most 5% from II on; greedy trim-the-fullest fails II-XII; no-input fails everywhere. Deterministic seeded RNG.
 import { TREES, createState, legalTrims, applyTrim, solve } from '../physics.js';
 
 let passed = 0, failed = 0;
