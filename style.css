@@ -1,4 +1,4 @@
-/* The Bonsai Master's Bench v0.3.0 — hanging-scroll UI kit.
+/* The Bonsai Master's Bench v0.4.0 — hanging-scroll UI kit.
    Rice paper, ink-pine, cedar rollers, vermilion seal. Every
    element is authored for this bench; nothing is a stock panel. */
 :root {
@@ -151,6 +151,21 @@ body { font-family: var(--serif); color: var(--ink); }
   color: var(--cedar-deep); background: rgba(255,252,242,.55);
 }
 .seed-chip.sign { border-style: solid; border-color: rgba(176,112,60,.75); background: rgba(250,240,220,.8); }
+button.seed-chip { font-family: var(--serif); cursor: pointer; text-align: left; }
+.seed-chip.live {
+  border-style: solid; border-color: var(--pine); color: var(--pine-deep);
+  background: linear-gradient(180deg, rgba(255,252,242,.95), rgba(233,240,220,.95));
+  font-weight: 700; transition: transform .12s ease, background .12s ease;
+}
+button.seed-chip.live:hover, button.seed-chip.live:focus-visible {
+  transform: translateY(-1px); outline: none; background: #fffaf0;
+}
+.seed-chip.live .q { background: var(--pine); }
+.seed-chip.live.armed {
+  border-color: var(--vermilion); color: var(--vermilion);
+  box-shadow: 0 0 0 2px rgba(199,62,44,.35);
+}
+.seed-chip.live.armed .q { background: var(--vermilion); }
 .seed-chip.sign .q { background: #b0703c; }
 .seed-chip .q {
   display: inline-block; font-weight: 700; color: #fff; background: var(--cedar);

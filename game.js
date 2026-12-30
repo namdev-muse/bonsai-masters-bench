@@ -1,17 +1,19 @@
-// The Bonsai Master's Bench v0.3.0 — Three.js bench scene.
+// The Bonsai Master's Bench v0.4.0 — Three.js bench scene.
 // Trim a foliage pad: it thins by one, each joined neighbour
 // grows by one. Pure rules live in physics.js; this file owns
 // rendering, input, sound and the hanging-scroll UI.
 import * as THREE from 'three';
 import {
   VERSION, TREES, SEALED_TREES, DENSITY_NAMES, SYSTEMS, SYSTEM_WAKES,
+  SEASON_EVERY, ROOT_HEALTH_MAX, REPOT_RESTORE,
   treeById, neighboursOf, createState, legalTrims, applyTrim,
-} from './physics.js?v=0.3.0';
+  applyWire, applyRepot, systemsOf, sunniestPads,
+} from './physics.js?v=0.4.0';
 
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
 const UNLOCK = params.get('unlock') === '1';
-void UNLOCK; // trees I-VI are open at M2; VII-XII are unbuilt
+void UNLOCK; // all twelve trees are open; systems wake VII/VIII/IX
 
 function seeded(seed) {
   let s = seed >>> 0;
@@ -77,6 +79,9 @@ const sfx = {
   click: () => tone(660, 0.07, 'triangle', 0.07),
   hover: () => tone(880, 0.04, 'sine', 0.025),
   snip: () => { noiseBurst(0.07, 0.32, 5200, 0, 2.2); noiseBurst(0.22, 0.13, 1500, 0.03, 0.7); tone(1180, 0.06, 'triangle', 0.05, 0); },
+  wire: () => { tone(1560, 0.22, 'triangle', 0.1, 0, 2090); noiseBurst(0.12, 0.06, 3400, 0.02, 3); },
+  season: () => [659, 784, 988].forEach((f, i) => tone(f, 0.34, 'sine', 0.08, i * 0.09)),
+  repot: () => { noiseBurst(0.3, 0.16, 700, 0, 0.7); tone(196, 0.3, 'sine', 0.12, 0.02, 147); },
   denied: () => { tone(150, 0.16, 'sine', 0.14, 0, 105); noiseBurst(0.1, 0.05, 500); },
   win: () => [523, 587, 659, 784, 1046].forEach((f, i) => tone(f, 0.5, 'triangle', 0.11, i * 0.11)),
   fail: () => [392, 349, 311].forEach((f, i) => tone(f, 0.42, 'sine', 0.1, i * 0.16)),
@@ -432,7 +437,8 @@ scene.add(bench);
 const treeGroup = new THREE.Group();
 scene.add(treeGroup);
 let padMeshes = [];   // { group, blobs, matA, matB, hit, pips, targetScale, pulse }
-let edgeMeshes = [];  // { a, b, mats: [] }
+let edgeMeshes = [];  // { a, b, mat }
+let edgeGroup = null; // branch joins + copper rings, rebuilt on a bend
 let focusRing = null;
 let hoverRing = null;
 const DENSITY_SCALE = [0.6, 1.0, 1.34];
@@ -582,7 +588,7 @@ function disposeGroup(grp) {
   grp.clear();
 }
 
-function buildTree(tree) {
+function buildTree(tree, state = null) {
   disposeGroup(treeGroup);
   // frame tall trees whole: lift the look target and ease back
   // as the apex rises past the M2 canopy line (apex-clip nit)
@@ -603,16 +609,11 @@ function buildTree(tree) {
     treeGroup.add(cylinderBetween(anchor, mid, 0.13, MAT.bark, 7));
     treeGroup.add(cylinderBetween(mid, target, 0.085, MAT.bark, 7));
   });
-  // branch joins (the vigor graph) as slender twigs between pads
-  for (const [a, b] of tree.edges) {
-    const pa = tree.pads[a], pb = tree.pads[b];
-    const va = V3(pa.x, pa.y - 0.1, pa.z), vb = V3(pb.x, pb.y - 0.1, pb.z);
-    const mid = va.clone().lerp(vb, 0.5); mid.y -= 0.16; mid.z += 0.18;
-    const mat = new THREE.MeshStandardMaterial({ color: 0x7a5636, roughness: 0.8 });
-    treeGroup.add(cylinderBetween(va, mid, 0.045, mat, 6));
-    treeGroup.add(cylinderBetween(mid, vb, 0.045, mat, 6));
-    edgeMeshes.push({ a, b, mat });
-  }
+  // branch joins (the vigor graph) live in their own group so a
+  // wire bend can redraw the join without rebuilding the tree
+  edgeGroup = new THREE.Group();
+  treeGroup.add(edgeGroup);
+  buildEdges(tree, state || createState(tree));
   tree.pads.forEach((pad, i) => {
     const pm = makePad(tree, pad, i);
     treeGroup.add(pm.group);
@@ -620,67 +621,90 @@ function buildTree(tree) {
     pm.pips.forEach((pip) => treeGroup.add(pip));
     padMeshes.push(pm);
   });
-  buildSeedSigns(tree);
+  buildSystemSigns(tree);
   // focus + hover rings (billboarded each frame)
   focusRing = new THREE.Mesh(new THREE.TorusGeometry(1.02, 0.035, 8, 40), MAT.vermilion);
   hoverRing = new THREE.Mesh(new THREE.TorusGeometry(1.14, 0.028, 8, 40), MAT.gold);
   treeGroup.add(focusRing, hoverRing);
 }
 
-// Inert depth-system signs (M2/M3): each sign is owned by its system
-// and named in the HUD chip; none of them changes the rules yet.
-function buildSeedSigns(tree) {
-  if (!tree.seed) return;
-  for (const seed of tree.seed) {
-    if (seed.system === 'wire') {
-      // copper rings wound round one branch join: the bend the
-      // wire will one day make, previewed and inert
-      const join = seed.join || (tree.id === 5 ? [2, 5] : [5, 6]);
-      const pa = tree.pads[join[0]], pb = tree.pads[join[1]];
-      const va = V3(pa.x, pa.y - 0.1, pa.z), vb = V3(pb.x, pb.y - 0.1, pb.z);
+// Branch joins as slender twigs between pads, with copper rings
+// wound round the wired join — the live join from VII on, an
+// inert sign on V. Rebuilt whenever a bend moves the join.
+function buildEdges(tree, state) {
+  if (!edgeGroup) return;
+  disposeGroup(edgeGroup);
+  edgeMeshes = [];
+  const sys = systemsOf(tree);
+  const wireJoin = sys.wire
+    ? [sys.wire.join[0], state.wirePartner]
+    : ((tree.seed || []).find((s) => s.system === 'wire') || {}).join;
+  for (const [a, b] of state.edges) {
+    const pa = tree.pads[a], pb = tree.pads[b];
+    const va = V3(pa.x, pa.y - 0.1, pa.z), vb = V3(pb.x, pb.y - 0.1, pb.z);
+    const mid = va.clone().lerp(vb, 0.5); mid.y -= 0.16; mid.z += 0.18;
+    const isWire = wireJoin &&
+      ((a === wireJoin[0] && b === wireJoin[1]) ||
+       (a === wireJoin[1] && b === wireJoin[0]));
+    const mat = new THREE.MeshStandardMaterial({
+      color: isWire ? 0x9a6238 : 0x7a5636, roughness: 0.8,
+    });
+    edgeGroup.add(cylinderBetween(va, mid, isWire ? 0.055 : 0.045, mat, 6));
+    edgeGroup.add(cylinderBetween(mid, vb, isWire ? 0.055 : 0.045, mat, 6));
+    edgeMeshes.push({ a, b, mat, wire: !!isWire });
+    if (isWire) {
       for (let i = 0; i < 4; i++) {
         const ring = shadowed(new THREE.Mesh(
           new THREE.TorusGeometry(0.17, 0.035, 8, 20), MAT.copper));
         ring.position.copy(va.clone().lerp(vb, 0.32 + i * 0.12));
         ring.position.y -= 0.1;
         ring.lookAt(ring.position.clone().add(vb.clone().sub(va)));
-        treeGroup.add(ring);
+        edgeGroup.add(ring);
       }
-      // a loose copper tail curling off the join
       const tail = shadowed(new THREE.Mesh(
         new THREE.TorusGeometry(0.3, 0.03, 8, 24, Math.PI * 1.4), MAT.copper));
       tail.position.copy(va.clone().lerp(vb, 0.55));
       tail.position.y -= 0.42;
-      treeGroup.add(tail);
-    } else if (seed.system === 'seasons') {
-      // low sun disc behind the crown: the turning season, coming
-      const top = tree.pads.reduce((a, b) => (b.y > a.y ? b : a));
-      const sunDisc = new THREE.Mesh(new THREE.CircleGeometry(0.6, 32),
-        new THREE.MeshStandardMaterial({
-          color: 0xf2c063, emissive: 0xd98a2b, emissiveIntensity: 0.85,
-          transparent: true, opacity: 0.92,
-        }));
-      // sun sits opposite the apex so it never swallows a pad
-      sunDisc.position.set(top.x > 0.5 ? top.x - 5.6 : top.x + 3.0,
-        top.y + 0.05, -2.6);
-      treeGroup.add(sunDisc);
-      const halo = new THREE.Mesh(new THREE.RingGeometry(0.68, 0.82, 32),
-        new THREE.MeshStandardMaterial({
-          color: 0xe8b45a, emissive: 0xc47f24, emissiveIntensity: 0.5,
-          transparent: true, opacity: 0.55, side: THREE.DoubleSide,
-        }));
-      halo.position.copy(sunDisc.position);
-      treeGroup.add(halo);
-    } else if (seed.system === 'roots') {
-      // thick roots gripping over the pot rim: shallow clay, coming
-      for (let i = 0; i < 4; i++) {
-        const ang = 0.5 + i * 1.45;
-        const inner = V3(-0.25 + Math.cos(ang) * 0.8, -0.3, Math.sin(ang) * 0.6);
-        const rim = V3(Math.cos(ang) * 2.45, -0.42, Math.sin(ang) * 1.85);
-        const down = V3(Math.cos(ang) * 2.62, -1.25, Math.sin(ang) * 1.98);
-        treeGroup.add(cylinderBetween(inner, rim, 0.17, MAT.bark, 7));
-        treeGroup.add(cylinderBetween(rim, down, 0.12, MAT.bark, 7));
-      }
+      edgeGroup.add(tail);
+    }
+  }
+}
+
+// Depth-system signs in the world, each owned by its system and
+// named in the HUD chip: the low sun (season) and roots over the
+// rim — live rules from VIII/IX, inert signs before that.
+function buildSystemSigns(tree) {
+  const sys = systemsOf(tree);
+  const signed = new Set((tree.seed || []).map((s) => s.system));
+  if (sys.seasons || signed.has('seasons')) {
+    // low sun disc behind the crown: the turning season
+    const top = tree.pads.reduce((a, b) => (b.y > a.y ? b : a));
+    const sunDisc = new THREE.Mesh(new THREE.CircleGeometry(0.6, 32),
+      new THREE.MeshStandardMaterial({
+        color: 0xf2c063, emissive: 0xd98a2b, emissiveIntensity: 0.85,
+        transparent: true, opacity: 0.92,
+      }));
+    // sun sits opposite the apex so it never swallows a pad
+    sunDisc.position.set(top.x > 0.5 ? top.x - 5.6 : top.x + 3.0,
+      top.y + 0.05, -2.6);
+    treeGroup.add(sunDisc);
+    const halo = new THREE.Mesh(new THREE.RingGeometry(0.68, 0.82, 32),
+      new THREE.MeshStandardMaterial({
+        color: 0xe8b45a, emissive: 0xc47f24, emissiveIntensity: 0.5,
+        transparent: true, opacity: 0.55, side: THREE.DoubleSide,
+      }));
+    halo.position.copy(sunDisc.position);
+    treeGroup.add(halo);
+  }
+  if (sys.roots || signed.has('roots')) {
+    // thick roots gripping over the pot rim: shallow clay
+    for (let i = 0; i < 4; i++) {
+      const ang = 0.5 + i * 1.45;
+      const inner = V3(-0.25 + Math.cos(ang) * 0.8, -0.3, Math.sin(ang) * 0.6);
+      const rim = V3(Math.cos(ang) * 2.45, -0.42, Math.sin(ang) * 1.85);
+      const down = V3(Math.cos(ang) * 2.62, -1.25, Math.sin(ang) * 1.98);
+      treeGroup.add(cylinderBetween(inner, rim, 0.17, MAT.bark, 7));
+      treeGroup.add(cylinderBetween(rim, down, 0.12, MAT.bark, 7));
     }
   }
 }
@@ -784,11 +808,16 @@ let mode = 'menu'; // menu | playing | paused | ended
 let current = null; // { tree, state }
 let focusPad = 0;
 let hoverPad = -1;
+let wireMode = false; // choosing a pad to bend the copper join to
 let endTimer = null;
 
 const SYSTEM_LABEL = { wire: 'Copper wire', seasons: 'Turning season', roots: 'Shallow roots' };
-function renderChips(el, tree = null) {
+// Chips are owned by their system: live systems show their state
+// (bends left, cuts to the turning, root health) and the wire /
+// roots chips are buttons; sleeping systems say when they wake.
+function renderChips(el, tree = null, state = null) {
   el.innerHTML = '';
+  const sys = tree ? systemsOf(tree) : {};
   const signed = new Set();
   if (tree && tree.seed) {
     for (const seed of tree.seed) {
@@ -801,12 +830,38 @@ function renderChips(el, tree = null) {
   }
   for (const name of Object.keys(SYSTEMS)) {
     if (signed.has(name)) continue;
+    if (tree && sys[name] && state) {
+      const chip = document.createElement(
+        name === 'seasons' ? 'span' : 'button');
+      chip.className = 'seed-chip live' + (name === 'wire' && wireMode ? ' armed' : '');
+      if (name === 'wire') {
+        const anchor = tree.pads[sys.wire.join[0]].name;
+        chip.innerHTML = '<span class="q">◎</span>Copper wire — bend the ' +
+          anchor + ' join (B) · bends left ' + state.bendsLeft;
+        chip.title = 'Bend the copper join to another pad — not a cut';
+        chip.addEventListener('click', () => toggleWireMode());
+      } else if (name === 'seasons') {
+        const inCuts = SEASON_EVERY - (state.cuts % SEASON_EVERY);
+        const sunNames = sunniestPads(tree).map((i) => tree.pads[i].name).join(' and ');
+        chip.innerHTML = '<span class="q">☀</span>Turning season — ' + sunNames +
+          ' grows in ' + inCuts + (inCuts === 1 ? ' cut' : ' cuts');
+      } else if (name === 'roots') {
+        const pips = '●'.repeat(state.rootHealth) +
+          '○'.repeat(Math.max(0, ROOT_HEALTH_MAX - state.rootHealth));
+        chip.innerHTML = '<span class="q">♧</span>Shallow roots ' + pips +
+          ' · repot (R) +' + REPOT_RESTORE + ', costs a cut';
+        chip.title = 'Repot: restore root health, costs one cut';
+        chip.addEventListener('click', () => tryRepot());
+      }
+      el.appendChild(chip);
+      continue;
+    }
     const chip = document.createElement('span');
     chip.className = 'seed-chip';
     chip.innerHTML = '<span class="q">?</span>' +
       SYSTEM_LABEL[name] + (tree
         ? ' — sealed until tree ' + SYSTEM_WAKES[name]
-        : ' — sign only from tree ' + SYSTEM_WAKES[name] + ', still sealed');
+        : ' — wakes in tree ' + SYSTEM_WAKES[name]);
     el.appendChild(chip);
   }
 }
@@ -849,7 +904,9 @@ function refreshHud() {
     pip.className = 'pad-pip' + (d === 1 ? ' ideal' : d === 2 ? ' over' : '');
     pips.appendChild(pip);
   });
-  renderChips($('rule-chips'), tree);
+  renderChips($('rule-chips'), tree, state);
+  $('bend-btn').classList.toggle('hidden', !systemsOf(tree).wire);
+  $('repot-btn').classList.toggle('hidden', !systemsOf(tree).roots);
   updateHoverNote();
 }
 function updateHoverNote() {
@@ -857,12 +914,26 @@ function updateHoverNote() {
   if (!current || mode !== 'playing') { note.innerHTML = '&nbsp;'; return; }
   const i = hoverPad >= 0 ? hoverPad : focusPad;
   const { tree, state } = current;
-  const fed = neighboursOf(tree, i).map((n) => tree.pads[n].name).join(', ');
+  const sys = systemsOf(tree);
+  if (wireMode && sys.wire) {
+    const anchor = sys.wire.join[0];
+    const joined = neighboursOf(tree, anchor, state.edges).includes(i);
+    note.textContent = i === anchor
+      ? 'The ' + tree.pads[anchor].name + ' anchors the copper join — choose another pad'
+      : joined
+        ? tree.pads[i].name + ' is already joined to ' + tree.pads[anchor].name
+        : 'Bend the copper join: ' + tree.pads[anchor].name + ' will join ' +
+          tree.pads[i].name + ' · key ' + (i + 1) + ' · bends left ' + state.bendsLeft;
+    return;
+  }
+  const fed = neighboursOf(tree, i, state.edges).map((n) => tree.pads[n].name).join(', ');
   note.textContent = 'Pad ' + (i + 1) + ' · ' + tree.pads[i].name + ' — ' +
     DENSITY_NAMES[state.densities[i]] +
     (state.densities[i] === 0
       ? ' · nothing to take'
-      : ' · a cut feeds ' + fed + ' · key ' + (i + 1));
+      : sys.roots && state.densities[i] === 1 && state.rootHealth <= 0
+        ? ' · roots spent — repot (R) before trimming ideal pads'
+        : ' · a cut feeds ' + fed + ' · key ' + (i + 1));
 }
 function highlightPreview() {
   padMeshes.forEach((pm) => {
@@ -871,12 +942,15 @@ function highlightPreview() {
     pm.matB.emissive.setHex(0x000000);
     pm.matTip.emissive.setHex(0x000000);
   });
-  edgeMeshes.forEach((e) => e.mat.color.setHex(0x7a5636));
+  edgeMeshes.forEach((e) => e.mat.color.setHex(e.wire ? 0x9a6238 : 0x7a5636));
   if (!current || mode !== 'playing') return;
+  if (wireMode && systemsOf(current.tree).wire) {
+    edgeMeshes.forEach((e) => { if (e.wire) e.mat.color.setHex(0xc73e2c); });
+  }
   const i = hoverPad >= 0 ? hoverPad : focusPad;
   const pm = padMeshes[i];
   if (pm && pm.flashT <= 0) { pm.matA.emissive.setHex(0x2a1e08); pm.matB.emissive.setHex(0x2a1e08); pm.matTip.emissive.setHex(0x2a1e08); }
-  for (const n of neighboursOf(current.tree, i)) {
+  for (const n of neighboursOf(current.tree, i, current.state.edges)) {
     const npm = padMeshes[n];
     if (npm && npm.flashT <= 0) { npm.matA.emissive.setHex(0x14301e); npm.matB.emissive.setHex(0x14301e); npm.matTip.emissive.setHex(0x14301e); }
   }
@@ -907,7 +981,8 @@ function startTree(id) {
   current = { tree, state: createState(tree) };
   focusPad = 0;
   hoverPad = -1;
-  buildTree(tree);
+  wireMode = false;
+  buildTree(tree, current.state);
   syncPadVisuals(current.state, true);
   mode = 'playing';
   treeOffsetTarget = playOffset();
@@ -925,11 +1000,12 @@ function toMenu() {
   clearTimeout(endTimer);
   mode = 'menu';
   hoverPad = -1;
+  wireMode = false;
   treeOffsetTarget = window.innerWidth > 900 ? 1.75 : 0;
   if (!current) {
     const tree = TREES[0];
     current = { tree, state: createState(tree) };
-    buildTree(tree);
+    buildTree(tree, current.state);
     syncPadVisuals(current.state, true);
   }
   $('hud').classList.add('hidden');
@@ -960,9 +1036,14 @@ function endTree() {
   $('end-title').textContent = won ? 'The silhouette holds' : 'The silhouette slips away';
   $('rank-letter').textContent = won ? state.rank : '—';
   const ideal = state.densities.filter((d) => d === 1).length;
+  const craft = [
+    state.bendsUsed ? state.bendsUsed + ' wire bend' + (state.bendsUsed > 1 ? 's' : '') : '',
+    state.repots ? state.repots + ' repot' + (state.repots > 1 ? 's' : '') : '',
+  ].filter(Boolean).join(' and ');
   $('end-body').textContent = won
     ? tree.name + ' stands balanced in ' + state.cuts + ' cuts (par ' + tree.par +
-      ', budget ' + tree.budget + '). Every pad is ideal; the vermilion seal is earned.'
+      ', budget ' + tree.budget + ')' + (craft ? ', with ' + craft : '') +
+      '. Every pad is ideal; the vermilion seal is earned.'
     : 'The budget of ' + tree.budget + ' cuts is spent with ' + ideal + ' of ' +
       tree.pads.length + ' pads ideal. The tree keeps its shape for another morning — ' +
       'shape it again, and mind what each cut feeds.';
@@ -980,6 +1061,13 @@ function tryTrim(i) {
       readout('The ' + tree.pads[i].name.toLowerCase() +
         ' is sparse — there is nothing to take. The cut is not spent.', true);
       floater(padWorld(i), 'sparse', 'absorb');
+    } else if (result.reason === 'roots') {
+      sfx.denied();
+      if (padMeshes[i]) padMeshes[i].pulse = -0.5;
+      readout('The roots are spent — trimming the ideal ' +
+        tree.pads[i].name.toLowerCase() + ' would tear them. ' +
+        'Repot (R, costs a cut) or trim an overgrown pad. The cut is not spent.', true);
+      floater(padWorld(i), 'roots spent', 'absorb');
     }
     return { ok: false, reason: result.reason };
   }
@@ -1009,12 +1097,127 @@ function tryTrim(i) {
     (result.fed.length > 1 ? '' : 's') + '.';
   if (result.absorbed.length) msg += ' ' + names(result.absorbed) +
     ' absorb' + (result.absorbed.length > 1 ? '' : 's') + ' the rest, already overgrown.';
+  if (result.season) {
+    sfx.season();
+    banner('The season turns', 1300);
+    for (const n of result.season.fed) {
+      if (padMeshes[n]) padMeshes[n].pulse = 1;
+      floater(padWorld(n), 'sun +1', 'feed');
+    }
+    for (const n of result.season.absorbed) floater(padWorld(n), 'sun absorbs', 'absorb');
+    msg += ' The season turns — ' +
+      (result.season.fed.length
+        ? names(result.season.fed) + ' drink' +
+          (result.season.fed.length > 1 ? '' : 's') + ' the sun and grow' +
+          (result.season.fed.length > 1 ? '' : 's') + '.'
+        : names(result.season.absorbed) + ' already overgrown, absorb' +
+          (result.season.absorbed.length > 1 ? '' : 's') + ' the sun.');
+  }
+  if (result.rootStress) {
+    msg += ' The roots strain (health ' + current.state.rootHealth + ').';
+  }
   readout(msg);
   if (current.state.status !== 'shaping') endTree();
   return {
     ok: true, trimmed: i, fed: result.fed, absorbed: result.absorbed,
+    season: result.season, rootStress: result.rootStress,
+    rootHealth: current.state.rootHealth,
     status: current.state.status, cuts: current.state.cuts,
     rank: current.state.rank, densities: current.state.densities.slice(),
+  };
+}
+function toggleWireMode(force = null) {
+  if (!current || mode !== 'playing' || !systemsOf(current.tree).wire) return false;
+  wireMode = force !== null ? force : !wireMode;
+  sfx.click();
+  const { tree, state } = current;
+  if (wireMode) {
+    const anchor = tree.pads[systemsOf(tree).wire.join[0]].name;
+    readout(state.bendsLeft > 0
+      ? 'Bend the copper join: click a pad and the ' + anchor +
+        ' will join it instead of ' + tree.pads[state.wirePartner].name +
+        '. A bend is not a cut; ' + state.bendsLeft + ' left. B or Esc cancels.'
+      : 'No bends left — the copper wire holds its shape.', state.bendsLeft <= 0);
+    if (state.bendsLeft <= 0) wireMode = false;
+  }
+  refreshHud();
+  updateHoverNote();
+  highlightPreview();
+  return wireMode;
+}
+function tryWire(i) {
+  if (!current || mode !== 'playing') return { ok: false, reason: 'not-playing' };
+  const { tree, state } = current;
+  const result = applyWire(tree, state, i);
+  if (!result.ok) {
+    sfx.denied();
+    const anchor = systemsOf(tree).wire ? tree.pads[systemsOf(tree).wire.join[0]].name : '';
+    const why = {
+      'anchor': 'The ' + anchor + ' anchors the copper join — bend it to another pad.',
+      'already-joined': tree.pads[i].name + ' is already joined to the ' + anchor + '.',
+      'no-bends': 'No bends left — the copper wire holds its shape.',
+      'no-wire': 'The copper wire sleeps on this tree.',
+    }[result.reason] || 'The wire will not bend that way.';
+    readout(why + ' Nothing is spent.', true);
+    return { ok: false, reason: result.reason };
+  }
+  current.state = result.state;
+  wireMode = false;
+  focusPad = i;
+  sfx.wire();
+  buildEdges(tree, current.state);
+  if (padMeshes[result.anchor]) padMeshes[result.anchor].pulse = 0.9;
+  if (padMeshes[i]) padMeshes[i].pulse = 0.9;
+  floater(padWorld(i), 'wired', 'feed');
+  refreshHud();
+  highlightPreview();
+  readout('The copper wire bends — ' + tree.pads[result.anchor].name +
+    ' now joins ' + tree.pads[i].name + ' instead of ' +
+    tree.pads[result.from].name + '. Vigor will flow the new way. Bends left ' +
+    current.state.bendsLeft + '.');
+  return {
+    ok: true, anchor: result.anchor, from: result.from, target: i,
+    bendsLeft: current.state.bendsLeft, cuts: current.state.cuts,
+    edges: current.state.edges.map(([a, b]) => [a, b]),
+  };
+}
+function tryRepot() {
+  if (!current || mode !== 'playing') return { ok: false, reason: 'not-playing' };
+  const { tree, state } = current;
+  const result = applyRepot(tree, state);
+  if (!result.ok) {
+    sfx.denied();
+    readout(result.reason === 'sound'
+      ? 'The roots are already sound — no repot needed. Nothing is spent.'
+      : 'The roots sleep on this tree.', true);
+    return { ok: false, reason: result.reason };
+  }
+  current.state = result.state;
+  wireMode = false;
+  sfx.repot();
+  syncPadVisuals(current.state);
+  refreshHud();
+  highlightPreview();
+  let msg = 'Fresh clay, settled roots — root health ' +
+    current.state.rootHealth + '. The repot costs a cut (' +
+    (tree.budget - current.state.cuts) + ' left).';
+  if (result.season) {
+    sfx.season();
+    banner('The season turns', 1300);
+    const names = (list) => list.map((n) => tree.pads[n].name).join(' and ');
+    for (const n of result.season.fed) floater(padWorld(n), 'sun +1', 'feed');
+    msg += ' The season turns as you work — ' +
+      (result.season.fed.length
+        ? names(result.season.fed) + ' grow' +
+          (result.season.fed.length > 1 ? '' : 's') + ' in the sun.'
+        : 'the crown absorbs the sun.');
+  }
+  readout(msg);
+  if (current.state.status !== 'shaping') endTree();
+  return {
+    ok: true, health: current.state.rootHealth, cuts: current.state.cuts,
+    season: result.season, status: current.state.status,
+    densities: current.state.densities.slice(),
   };
 }
 function renderMenu() {
@@ -1064,7 +1267,7 @@ canvas.addEventListener('pointermove', (ev) => {
 canvas.addEventListener('pointerdown', (ev) => {
   if (mode !== 'playing') return;
   const i = pickPad(ev);
-  if (i >= 0) tryTrim(i);
+  if (i >= 0) { if (wireMode) tryWire(i); else tryTrim(i); }
 });
 function moveFocus(dx, dy) {
   if (!current) return;
@@ -1111,7 +1314,10 @@ document.addEventListener('keydown', (ev) => {
     if (key === 'Enter' || key === ' ') { ev.preventDefault(); sfx.click(); startTree(firstOpenTree()); }
     return;
   }
-  if (key === 'Escape') { sfx.click(); toMenu(); return; }
+  if (key === 'Escape') {
+    if (wireMode) { toggleWireMode(false); readout('The wire rests.'); return; }
+    sfx.click(); toMenu(); return;
+  }
   if (key === 'm' || key === 'M') { toggleMute(); return; }
   if (key === 'p' || key === 'P') { togglePause(); return; }
   if (ev.shiftKey && (key === 'R' || key === 'r')) {
@@ -1125,7 +1331,9 @@ document.addEventListener('keydown', (ev) => {
     return;
   }
   if (mode !== 'playing') return;
-  if (key === 'ArrowLeft' || key === 'a' || key === 'A') { ev.preventDefault(); moveFocus(-1, 0); }
+  if (key === 'b' || key === 'B') { ev.preventDefault(); toggleWireMode(); }
+  else if ((key === 'r' || key === 'R') && !ev.shiftKey) { ev.preventDefault(); tryRepot(); }
+  else if (key === 'ArrowLeft' || key === 'a' || key === 'A') { ev.preventDefault(); moveFocus(-1, 0); }
   else if (key === 'ArrowRight' || key === 'd' || key === 'D') { ev.preventDefault(); moveFocus(1, 0); }
   else if (key === 'ArrowUp' || key === 'w' || key === 'W') { ev.preventDefault(); moveFocus(0, 1); }
   else if (key === 'ArrowDown' || key === 's' || key === 'S') { ev.preventDefault(); moveFocus(0, -1); }
@@ -1135,16 +1343,18 @@ document.addEventListener('keydown', (ev) => {
     hoverPad = -1;
     updateHoverNote(); highlightPreview();
   } else if (key === 'Enter' || key === ' ') {
-    ev.preventDefault(); tryTrim(focusPad);
+    ev.preventDefault(); if (wireMode) tryWire(focusPad); else tryTrim(focusPad);
   } else if (/^[1-9]$/.test(key)) {
     const i = Number(key) - 1;
-    if (i < current.tree.pads.length) tryTrim(i);
+    if (i < current.tree.pads.length) { if (wireMode) tryWire(i); else tryTrim(i); }
   }
 });
 function firstOpenTree() {
   const unshaped = TREES.find((t) => !best[t.id]);
   return unshaped ? unshaped.id : 1;
 }
+$('bend-btn').addEventListener('click', () => toggleWireMode());
+$('repot-btn').addEventListener('click', () => tryRepot());
 $('restart-btn').addEventListener('click', () => { if (current) { sfx.click(); startTree(current.tree.id); } });
 $('pause-btn').addEventListener('click', togglePause);
 $('mute-btn').addEventListener('click', toggleMute);
@@ -1299,7 +1509,7 @@ if (levelParam >= 1 && levelParam <= TREES.length) {
   startTree(levelParam);
 } else {
   current = { tree: TREES[0], state: createState(TREES[0]) };
-  buildTree(TREES[0]);
+  buildTree(TREES[0], current.state);
   syncPadVisuals(current.state, true);
   toMenu();
 }
@@ -1318,9 +1528,21 @@ window.__bonsai = {
     rank: current.state.rank,
     ideal: current.state.densities.filter((d) => d === 1).length,
     focus: focusPad,
+    edges: current.state.edges.map(([a, b]) => [a, b]),
+    bendsLeft: current.state.bendsLeft,
+    bendsUsed: current.state.bendsUsed,
+    wirePartner: current.state.wirePartner,
+    wireMode,
+    rootHealth: current.state.rootHealth,
+    repots: current.state.repots,
+    seasonIn: systemsOf(current.tree).seasons
+      ? SEASON_EVERY - (current.state.cuts % SEASON_EVERY) : null,
   } : null,
   startLevel: (n) => startTree(n),
   trimPad: (i) => tryTrim(i),
+  wirePad: (i) => tryWire(i),
+  toggleWire: () => toggleWireMode(),
+  repot: () => tryRepot(),
   focusPad: (i) => { focusPad = i; hoverPad = -1; updateHoverNote(); highlightPreview(); return focusPad; },
   legal: () => (current ? legalTrims(current.tree, current.state) : []),
   settings: () => ({ ...settings }),

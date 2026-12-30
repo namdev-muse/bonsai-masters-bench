@@ -1,4 +1,4 @@
-// The Bonsai Master's Bench v0.3.0 — pure simulation.
+// The Bonsai Master's Bench v0.4.0 — pure simulation.
 // No DOM, no rendering, no randomness: pad densities, the branch
 // graph, trimming, ranks and the exact solver live here so the
 // smoke and bot harnesses can certify every tree headlessly.
@@ -12,15 +12,15 @@
 // pad is ideal (1) inside the cut budget; par is the solver-
 // optimal number of cuts.
 
-export const VERSION = '0.3.0';
+export const VERSION = '0.4.0';
 
 export const DENSITY_NAMES = ['sparse', 'ideal', 'overgrown'];
 
-// Depth systems are sealed at M1: flags false, pure helpers bound
-// and smoke-tested below, exact binding rules recorded in the
-// sprint GOAL.md. They wake at trees VII (wire), VIII (seasons)
-// and IX (roots); X-XII combine them.
-export const SYSTEMS = { wire: false, seasons: false, roots: false };
+// Depth systems unsealed at M4: the copper wire wakes at VII,
+// the turning season at VIII, the shallow roots at IX, and
+// X-XII combine all three. Each tree declares its live systems
+// in tree.systems; trees I-VI keep them as inert signs only.
+export const SYSTEMS = { wire: true, seasons: true, roots: true };
 export const SYSTEM_WAKES = { wire: 'VII', seasons: 'VIII', roots: 'IX' };
 
 // --- Wire (VII): wiring a pad bends it, swapping one neighbour
@@ -74,8 +74,8 @@ export function repotHealth(health) {
   return Math.min(ROOT_HEALTH_MAX, health + REPOT_RESTORE);
 }
 
-// --- The twelve open trees (M1: I-III, M2: IV-VI, M3: VII-XII;
-// depth systems still sealed, shown as inert signs). Pad positions are authored canopy
+// --- The twelve open trees (M1: I-III, M2: IV-VI, M3: VII-XII,
+// M4: depth systems live from VII). Pad positions are authored canopy
 // coordinates (x across, y up, z depth); edges are the branch
 // joins along which vigor redirects. Initial densities, pars and
 // budgets are solver-certified (tests/bot.js): the solver wins at
@@ -199,10 +199,10 @@ export const TREES = [
   },
   {
     id: 7, roman: 'VII', name: 'The Wired Branch',
-    sub: 'Two crowns, one wired join · eight pads',
-    hint: 'Two crowns joined by one wired branch — a cut on either crown feeds across the join. The copper rings are a sign only; the wire is still sealed.',
+    sub: 'The copper wire wakes · eight pads',
+    hint: 'The copper wire wakes: press B and click a pad to bend the west crown join to it — vigor flows the new way. A bend is not a cut; you have two.',
     budget: 10, par: 6,
-    seed: [{ system: 'wire', join: [3, 4], sign: 'Copper rings on the crown join — sign only, still sealed' }],
+    systems: { wire: { join: [3, 4], bends: 2 } },
     pads: [
       { name: 'Heart pad', x: -0.1, y: 2.8, z: 0.3 },
       { name: 'West shoulder', x: -1.8, y: 3.6, z: 0 },
@@ -214,17 +214,14 @@ export const TREES = [
       { name: 'Apex', x: -0.5, y: 6.4, z: -0.3 },
     ],
     edges: [[0, 1], [0, 2], [1, 3], [2, 4], [3, 4], [4, 5], [5, 6], [6, 7]],
-    initial: [1, 2, 0, 0, 0, 0, 2, 1],
+    initial: [1, 2, 0, 2, 0, 0, 0, 0],
   },
   {
     id: 8, roman: 'VIII', name: 'The Turning Season',
-    sub: 'Full east fork, starving west arm · nine pads',
-    hint: 'Full pads guard the east fork while the west arm starves. The low sun is a sign only; the season is still sealed.',
-    budget: 13, par: 9,
-    seed: [
-      { system: 'wire', join: [3, 4], sign: 'Copper rings on the fork join — sign only, still sealed' },
-      { system: 'seasons', sign: 'Low sun behind the crown — sign only, still sealed' },
-    ],
+    sub: 'The turning season wakes · nine pads',
+    hint: 'The season wakes: every fifth cut the sunniest pad — the apex — grows in the sun. The chip counts down; finish before a turning, or spend it well. The wire still bends (B).',
+    budget: 12, par: 8,
+    systems: { wire: { join: [3, 4], bends: 2 }, seasons: true },
     pads: [
       { name: 'West skirt', x: -2.9, y: 2.9, z: 0.15 },
       { name: 'West shoulder', x: -1.9, y: 3.7, z: 0 },
@@ -241,14 +238,10 @@ export const TREES = [
   },
   {
     id: 9, roman: 'IX', name: 'Roots in Shallow Clay',
-    sub: 'Wide and low, roots over the rim · nine pads',
-    hint: 'A wide, low tree: two forks, one thin bridge between them. Roots grip the rim as a sign only; they are still sealed.',
+    sub: 'The shallow roots wake · nine pads',
+    hint: 'The roots wake: trimming an ideal pad strains them (health 3). At zero, ideal pads refuse the shears — repot with R to restore them, for a cut.',
     budget: 12, par: 8,
-    seed: [
-      { system: 'wire', join: [3, 4], sign: 'Copper rings on the bridge join — sign only, still sealed' },
-      { system: 'seasons', sign: 'Low sun behind the crown — sign only, still sealed' },
-      { system: 'roots', sign: 'Roots grip the pot rim — sign only, still sealed' },
-    ],
+    systems: { wire: { join: [3, 4], bends: 2 }, seasons: true, roots: { health: 3 } },
     pads: [
       { name: 'West skirt', x: -3.0, y: 3.0, z: 0.15 },
       { name: 'West fork', x: -2.0, y: 3.8, z: 0 },
@@ -261,18 +254,14 @@ export const TREES = [
       { name: 'East tip', x: 3.4, y: 6.1, z: -0.3 },
     ],
     edges: [[0, 1], [1, 2], [1, 3], [3, 4], [4, 5], [5, 6], [5, 7], [7, 8]],
-    initial: [2, 1, 1, 0, 0, 0, 1, 0, 2],
+    initial: [0, 0, 1, 0, 0, 1, 0, 2, 1],
   },
   {
     id: 10, roman: 'X', name: 'Wire and Weather',
     sub: 'A zigzag cascade · nine pads',
-    hint: 'A zigzag cascade — every pad has at most two neighbours, so vigor walks the branch step by step. Wire and sun are signs only.',
-    budget: 14, par: 10,
-    seed: [
-      { system: 'wire', join: [5, 6], sign: 'Copper rings on a cascade join — sign only, still sealed' },
-      { system: 'seasons', sign: 'Low sun behind the crown — sign only, still sealed' },
-      { system: 'roots', sign: 'Roots grip the pot rim — sign only, still sealed' },
-    ],
+    hint: 'Wire, weather and roots together on a zigzag cascade: bend the join (B), mind the fifth-cut turning, and keep the roots sound.',
+    budget: 13, par: 9,
+    systems: { wire: { join: [5, 6], bends: 2 }, seasons: true, roots: { health: 3 } },
     pads: [
       { name: 'West tip', x: -3.1, y: 3.1, z: 0.15 },
       { name: 'West fork', x: -2.2, y: 4.0, z: 0 },
@@ -285,18 +274,14 @@ export const TREES = [
       { name: 'Apex', x: 2.2, y: 6.2, z: -0.3 },
     ],
     edges: [[0, 1], [1, 2], [2, 3], [3, 4], [4, 5], [5, 6], [6, 7], [7, 8]],
-    initial: [2, 1, 0, 0, 0, 0, 1, 1, 2],
+    initial: [0, 1, 2, 1, 0, 1, 2, 2, 1],
   },
   {
     id: 11, roman: 'XI', name: 'The Repotting',
     sub: 'Full west fork, starving east crown · nine pads',
-    hint: 'A full west fork and a starving east crown. Every sign here is still sealed — shape with the shears alone.',
-    budget: 13, par: 9,
-    seed: [
-      { system: 'wire', join: [4, 5], sign: 'Copper rings on the north join — sign only, still sealed' },
-      { system: 'seasons', sign: 'Low sun behind the crown — sign only, still sealed' },
-      { system: 'roots', sign: 'Roots grip the pot rim — sign only, still sealed' },
-    ],
+    hint: 'A full west fork, a starving east crown — and shallow roots. Plan the repot before the roots force it on you.',
+    budget: 12, par: 8,
+    systems: { wire: { join: [4, 5], bends: 2 }, seasons: true, roots: { health: 3 } },
     pads: [
       { name: 'West skirt', x: -3.0, y: 2.9, z: 0.15 },
       { name: 'West fork', x: -1.9, y: 3.8, z: 0 },
@@ -309,18 +294,14 @@ export const TREES = [
       { name: 'Apex', x: 2.5, y: 6.2, z: -0.3 },
     ],
     edges: [[0, 1], [1, 2], [1, 3], [3, 4], [4, 5], [5, 6], [6, 7], [7, 8]],
-    initial: [1, 2, 1, 0, 0, 0, 1, 0, 2],
+    initial: [2, 2, 1, 1, 0, 1, 1, 0, 0],
   },
   {
     id: 12, roman: 'XII', name: 'The Master\'s Tree',
     sub: 'The final silhouette · nine pads',
-    hint: 'The master\'s tree. Two overgrown crowns, a sparse east arm, eleven cuts at par. Read every join before the first snip.',
-    budget: 15, par: 11,
-    seed: [
-      { system: 'wire', join: [1, 3], sign: 'Copper rings on the north join — sign only, still sealed' },
-      { system: 'seasons', sign: 'Low sun behind the crown — sign only, still sealed' },
-      { system: 'roots', sign: 'Roots grip the pot rim — sign only, still sealed' },
-    ],
+    hint: 'The master\'s tree: two bends, a turning season, roots at health 2, ten cuts at par. Read every join before the first snip.',
+    budget: 14, par: 10,
+    systems: { wire: { join: [1, 3], bends: 2 }, seasons: true, roots: { health: 2 } },
     pads: [
       { name: 'West skirt', x: -3.7, y: 2.9, z: 0.15 },
       { name: 'West fork', x: -2.2, y: 3.9, z: 0 },
@@ -333,7 +314,7 @@ export const TREES = [
       { name: 'Apex', x: 2.9, y: 6.5, z: -0.3 },
     ],
     edges: [[0, 1], [1, 2], [1, 3], [3, 4], [4, 5], [5, 6], [6, 7], [7, 8]],
-    initial: [2, 1, 2, 1, 0, 0, 0, 0, 1],
+    initial: [2, 1, 2, 1, 0, 0, 0, 2, 1],
   },
 ];
 
@@ -345,9 +326,9 @@ export function treeById(id) {
   return TREES.find((t) => t.id === id) || null;
 }
 
-export function neighboursOf(tree, pad) {
+export function neighboursOf(tree, pad, edges = tree.edges) {
   const out = [];
-  for (const [a, b] of tree.edges) {
+  for (const [a, b] of edges) {
     if (a === pad) out.push(b);
     else if (b === pad) out.push(a);
   }
@@ -365,28 +346,94 @@ export function rankFor(cuts, par, budget) {
   return null;
 }
 
+// Live depth systems for a tree (M4). Wire: the copper-ringed
+// join [anchor, partner] can be bent so the anchor joins another
+// pad instead; a bend is not a cut, and each tree grants a small
+// number. Seasons: every 5th cut the sunniest pads grow.
+// Roots: trimming an ideal pad stresses the roots; at zero
+// health ideal trims are denied until a repot (costs a cut,
+// restores REPOT_RESTORE) settles them.
+export function systemsOf(tree) {
+  return tree.systems || {};
+}
+
 export function createState(tree) {
+  const sys = systemsOf(tree);
   return {
     treeId: tree.id,
     densities: tree.initial.slice(),
+    edges: tree.edges.map(([a, b]) => [a, b]),
     cuts: 0,
     status: 'shaping', // shaping | won | spent
     rank: null,
+    wirePartner: sys.wire ? sys.wire.join[1] : null,
+    bendsLeft: sys.wire ? sys.wire.bends : 0,
+    bendsUsed: 0,
+    rootHealth: sys.roots ? sys.roots.health : ROOT_HEALTH_MAX,
+    repots: 0,
   };
 }
 
 export function legalTrims(tree, state) {
   if (state.status !== 'shaping') return [];
+  const sys = systemsOf(tree);
   const out = [];
-  state.densities.forEach((d, i) => { if (d > 0) out.push(i); });
+  state.densities.forEach((d, i) => {
+    if (d === 0) return;
+    if (sys.roots && d === 1 && state.rootHealth <= 0) return;
+    out.push(i);
+  });
   return out;
 }
 
-// Pure trim. Returns { ok:false, reason } for a free named denial,
-// or { ok:true, state, trimmed, fed, absorbed } where fed lists
-// neighbours that grew and absorbed lists overgrown neighbours
-// that took the vigor without growing. The input state is never
-// mutated.
+// Shared end-of-cut resolution (GOAL.md order): the trim/feed
+// already happened; then the season turns on every 5th cut and
+// root stress lands; no system fires on the cut that balances
+// the tree. Win is checked after the season (a turning can
+// settle the crown), then the spent budget.
+function resolveCut(tree, state, densities, cuts, rootStress) {
+  const sys = systemsOf(tree);
+  let rootHealth = state.rootHealth;
+  let season = null;
+  if (!isBalanced(densities)) {
+    if (sys.seasons && seasonTurns(cuts)) {
+      const fed = [];
+      const absorbed = [];
+      for (const i of sunniestPads(tree)) {
+        if (densities[i] >= 2) absorbed.push(i);
+        else { densities[i] += 1; fed.push(i); }
+      }
+      season = { fed, absorbed };
+    }
+    if (sys.roots && rootStress) {
+      rootHealth = Math.max(0, rootHealth - 1);
+    }
+  }
+  const next = {
+    ...state,
+    densities,
+    edges: state.edges.map(([a, b]) => [a, b]),
+    cuts,
+    rootHealth,
+    status: 'shaping',
+    rank: null,
+  };
+  if (isBalanced(densities)) {
+    next.status = 'won';
+    next.rank = rankFor(cuts, tree.par, tree.budget);
+  } else if (cuts >= tree.budget) {
+    next.status = 'spent';
+  }
+  return { state: next, season };
+}
+
+// Pure trim. Returns { ok:false, reason } for a free named denial
+// ('sparse', or 'roots' when the roots are spent and the pad is
+// ideal), or { ok:true, state, trimmed, fed, absorbed, season,
+// rootStress } where fed lists neighbours that grew, absorbed
+// lists overgrown neighbours that took the vigor without
+// growing, and season names the turning's growth when it fires.
+// The input state is never mutated.
 export function applyTrim(tree, state, pad) {
   if (state.status !== 'shaping') {
     return { ok: false, reason: 'settled', pad };
@@ -394,64 +441,195 @@ export function applyTrim(tree, state, pad) {
   if (!Number.isInteger(pad) || pad < 0 || pad >= tree.pads.length) {
     return { ok: false, reason: 'no-pad', pad };
   }
-  if (state.densities[pad] === 0) {
+  const sys = systemsOf(tree);
+  const before = state.densities[pad];
+  if (before === 0) {
     return { ok: false, reason: 'sparse', pad };
+  }
+  if (sys.roots && before === 1 && state.rootHealth <= 0) {
+    return { ok: false, reason: 'roots', pad };
   }
   const densities = state.densities.slice();
   densities[pad] -= 1;
   const fed = [];
   const absorbed = [];
-  for (const n of neighboursOf(tree, pad)) {
+  for (const n of neighboursOf(tree, pad, state.edges)) {
     if (densities[n] >= 2) absorbed.push(n);
     else { densities[n] += 1; fed.push(n); }
   }
-  const cuts = state.cuts + 1;
-  const next = { treeId: tree.id, densities, cuts, status: 'shaping', rank: null };
-  if (isBalanced(densities)) {
-    next.status = 'won';
-    next.rank = rankFor(cuts, tree.par, tree.budget);
-  } else if (cuts >= tree.budget) {
-    next.status = 'spent';
-  }
-  return { ok: true, state: next, trimmed: pad, fed, absorbed };
+  const rootStress = !!(sys.roots && before === 1 && !isBalanced(densities));
+  const { state: next, season } = resolveCut(
+    tree, state, densities, state.cuts + 1, rootStress);
+  return { ok: true, state: next, trimmed: pad, fed, absorbed, season, rootStress };
 }
 
-// Exact breadth-first solver over the density tuple (3^n states,
-// n <= 9 so far). Returns { par, line } — a shortest trim sequence
-// to all-ideal — or null when unreachable. This certifies par;
-// it is never shown to the player (no oracle).
-export function solve(tree, fromDensities = tree.initial) {
-  const start = fromDensities.slice();
-  if (isBalanced(start)) return { par: 0, line: [] };
-  const keyOf = (d) => d.join(',');
-  const parent = new Map([[keyOf(start), null]]);
-  const via = new Map();
-  const queue = [start];
-  while (queue.length) {
-    const cur = queue.shift();
-    for (let i = 0; i < tree.pads.length; i++) {
-      if (cur[i] === 0) continue;
-      const next = cur.slice();
-      next[i] -= 1;
-      for (const n of neighboursOf(tree, i)) {
-        next[n] = Math.min(2, next[n] + 1);
-      }
-      const k = keyOf(next);
-      if (parent.has(k)) continue;
-      parent.set(k, keyOf(cur));
-      via.set(k, i);
-      if (isBalanced(next)) {
-        const line = [];
-        let ck = k;
-        while (parent.get(ck) !== null) {
-          line.push(via.get(ck));
-          ck = parent.get(ck);
-        }
-        line.reverse();
-        return { par: line.length, line };
-      }
-      queue.push(next);
+// Pure wire bend: move the copper join's free end from its
+// current partner to `target`, so the anchor pad joins target
+// instead. Not a cut; spends one bend. Denials are named and
+// free: 'no-wire', 'no-bends', 'anchor', 'already-joined'
+// (target is the partner or already a neighbour of the anchor).
+export function applyWire(tree, state, target) {
+  const sys = systemsOf(tree);
+  if (state.status !== 'shaping') return { ok: false, reason: 'settled', target };
+  if (!sys.wire) return { ok: false, reason: 'no-wire', target };
+  if (!Number.isInteger(target) || target < 0 || target >= tree.pads.length) {
+    return { ok: false, reason: 'no-pad', target };
+  }
+  const anchor = sys.wire.join[0];
+  if (target === anchor) return { ok: false, reason: 'anchor', target };
+  if (state.bendsLeft <= 0) return { ok: false, reason: 'no-bends', target };
+  const edges = wireSwapEdges(state.edges, anchor, state.wirePartner, target);
+  if (!edges) return { ok: false, reason: 'already-joined', target };
+  const next = {
+    ...state,
+    densities: state.densities.slice(),
+    edges,
+    wirePartner: target,
+    bendsLeft: state.bendsLeft - 1,
+    bendsUsed: state.bendsUsed + 1,
+  };
+  return { ok: true, state: next, anchor, from: state.wirePartner, target };
+}
+
+// Pure repot: settle the roots in fresh clay. Costs a cut (the
+// season counts it), restores REPOT_RESTORE health up to the
+// cap. Denied free when the roots are already sound.
+export function applyRepot(tree, state) {
+  const sys = systemsOf(tree);
+  if (state.status !== 'shaping') return { ok: false, reason: 'settled' };
+  if (!sys.roots) return { ok: false, reason: 'no-roots' };
+  if (state.rootHealth >= ROOT_HEALTH_MAX) {
+    return { ok: false, reason: 'sound' };
+  }
+  const densities = state.densities.slice();
+  const { state: next, season } = resolveCut(
+    tree, { ...state, rootHealth: repotHealth(state.rootHealth) },
+    densities, state.cuts + 1, false);
+  next.repots = state.repots + 1;
+  return { ok: true, state: next, season, health: next.rootHealth };
+}
+
+// Exact solver over (densities, wire partner, bends left, cuts
+// modulo the season, root health), breadth-first by cuts — wire
+// bends are free actions closed within each cut layer. Returns
+// { par, line } with line actions {type:'trim',pad} |
+// {type:'wire',target} | {type:'repot'}, or null when no win
+// exists within maxCuts. opts.disable (e.g. ['wire']) ablates a
+// system for the load-bearing evidence in tests/bot.js. This
+// certifies par; it is never shown to the player (no oracle).
+export function solve(tree, opts = {}) {
+  const sys = systemsOf(tree);
+  const disable = new Set(opts.disable || []);
+  const wireOn = !!sys.wire && !disable.has('wire');
+  const seasonsOn = !!sys.seasons && !disable.has('seasons');
+  const rootsOn = !!sys.roots && !disable.has('roots');
+  const maxCuts = opts.maxCuts ?? Math.max(tree.budget, tree.par + 4);
+  const n = tree.pads.length;
+  const anchor = sys.wire ? sys.wire.join[0] : -1;
+  const startPartner = sys.wire ? sys.wire.join[1] : -1;
+  const sun = sunniestPads(tree);
+  const pow3 = Array.from({ length: n }, (_, i) => 3 ** i);
+  const total = 3 ** n;
+  const digits = new Uint8Array(total * n);
+  for (let c = 0; c < total; c++) {
+    let x = c;
+    for (let i = 0; i < n; i++) { digits[c * n + i] = x % 3; x = (x / 3) | 0; }
+  }
+  const encode = (d) => d.reduce((a, v, i) => a + v * pow3[i], 0);
+  const balancedCode = encode(Array(n).fill(1));
+  const nbrCache = new Map();
+  const nbrs = (partner) => {
+    let m = nbrCache.get(partner);
+    if (m) return m;
+    m = Array.from({ length: n }, () => []);
+    for (const [a, b] of tree.edges) {
+      let A = a, B = b;
+      if (sys.wire && ((a === anchor && b === startPartner) ||
+          (a === startPartner && b === anchor))) { A = anchor; B = partner; }
+      m[A].push(B); m[B].push(A);
     }
+    nbrCache.set(partner, m);
+    return m;
+  };
+  const pack = (s) => (((s.code * 16 + (s.partner + 1)) * 4 + s.bends) * 8 + s.health);
+  const vkey = (s, layer) => pack(s) * SEASON_EVERY + (layer % SEASON_EVERY);
+  const start = {
+    code: encode(tree.initial),
+    partner: startPartner,
+    bends: wireOn ? sys.wire.bends : 0,
+    health: rootsOn ? sys.roots.health : ROOT_HEALTH_MAX,
+  };
+  const parent = new Map();
+  const visited = new Set([vkey(start, 0)]);
+  let frontier = [start];
+  for (let layer = 0; layer <= maxCuts; layer++) {
+    const queue = [...frontier];
+    const layerStates = [];
+    for (let qi = 0; qi < queue.length; qi++) {
+      const s = queue[qi];
+      layerStates.push(s);
+      if (s.code === balancedCode && layer > 0) {
+        const line = [];
+        let k = vkey(s, layer);
+        while (parent.has(k)) { const p = parent.get(k); line.push(p.act); k = p.prev; }
+        return { par: layer, line: line.reverse() };
+      }
+      if (wireOn && s.bends > 0) {
+        const existing = nbrs(s.partner)[anchor];
+        for (let x = 0; x < n; x++) {
+          if (x === anchor || x === s.partner || existing.includes(x)) continue;
+          const ns = { code: s.code, partner: x, bends: s.bends - 1, health: s.health };
+          const k = vkey(ns, layer);
+          if (visited.has(k)) continue;
+          visited.add(k);
+          parent.set(k, { prev: vkey(s, layer), act: { type: 'wire', target: x } });
+          queue.push(ns);
+        }
+      }
+    }
+    if (layer === maxCuts) break;
+    const next = [];
+    const cuts = layer + 1;
+    const seasonNow = seasonsOn && seasonTurns(cuts);
+    for (const s of layerStates) {
+      const base = s.code * n;
+      const nb = nbrs(s.partner);
+      const push = (ns, act) => {
+        const k = vkey(ns, cuts);
+        if (visited.has(k)) return;
+        visited.add(k);
+        parent.set(k, { prev: vkey(s, layer), act });
+        next.push(ns);
+      };
+      for (let i = 0; i < n; i++) {
+        const di = digits[base + i];
+        if (di === 0) continue;
+        if (rootsOn && di === 1 && s.health <= 0) continue;
+        let code = s.code - pow3[i];
+        for (const m of nb[i]) if (digits[base + m] < 2) code += pow3[m];
+        let health = s.health;
+        if (code !== balancedCode) {
+          if (seasonNow) {
+            for (const p of sun) if (digits[code * n + p] < 2) code += pow3[p];
+          }
+          if (rootsOn && di === 1) health = Math.max(0, health - 1);
+        }
+        push({ code, partner: s.partner, bends: s.bends, health },
+          { type: 'trim', pad: i });
+      }
+      if (rootsOn && s.health < ROOT_HEALTH_MAX) {
+        let code = s.code;
+        if (seasonNow) {
+          for (const p of sun) if (digits[code * n + p] < 2) code += pow3[p];
+        }
+        push({
+          code, partner: s.partner, bends: s.bends,
+          health: Math.min(ROOT_HEALTH_MAX, s.health + REPOT_RESTORE),
+        }, { type: 'repot' });
+      }
+    }
+    frontier = next;
+    if (!frontier.length) break;
   }
   return null;
 }

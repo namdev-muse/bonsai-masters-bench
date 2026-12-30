@@ -6,7 +6,7 @@
 <title>The Bonsai Master's Bench</title>
 <meta name="description" content="A 3D bonsai shaping puzzle. Trim a foliage pad and its neighbours drink the vigor — bring every pad to ideal before the cuts run out.">
 <link rel="icon" href="favicon.svg">
-<link rel="stylesheet" href="style.css?v=0.3.0">
+<link rel="stylesheet" href="style.css?v=0.4.0">
 <script type="importmap">
 { "imports": { "three": "https://unpkg.com/three@0.160.0/build/three.module.js" } }
 </script>
@@ -45,6 +45,8 @@
   <div id="banner" class="hidden" role="status"></div>
 
   <nav id="controls" aria-label="Bench controls">
+    <button id="bend-btn" class="bench-btn hidden" title="Bend the copper join (B)"><span>Bend wire</span><kbd>B</kbd></button>
+    <button id="repot-btn" class="bench-btn hidden" title="Repot the roots — costs a cut (R)"><span>Repot</span><kbd>R</kbd></button>
     <button id="restart-btn" class="bench-btn" title="Begin the tree anew (Shift+R)"><span>Anew</span><kbd>⇧R</kbd></button>
     <button id="pause-btn" class="bench-btn" title="Rest the shears (P)"><span>Rest</span><kbd>P</kbd></button>
     <button id="mute-btn" class="bench-btn" title="Sound (M)"><span>Sound</span><kbd>M</kbd></button>
@@ -108,25 +110,29 @@
         <strong>Shift+R</strong> begins anew, <strong>P</strong> rests
         the shears, <strong>M</strong> mutes, <strong>Esc</strong>
         returns to this scroll.</p>
-      <p>Three systems sleep under wax seals, shown as signs on the
-        later trees — copper rings on a join, a low sun, roots over
-        the rim — and none of them binds yet. When they wake, the
-        <strong>wire</strong> (from VII) will bend a pad, swapping one
-        branch join to another pad; the <strong>season</strong> (from
-        VIII) will grow the sunniest pads every fifth cut; the
-        <strong>roots</strong> (from IX) will stress when ideal pads
-        are trimmed, and repotting will restore them.</p>
+      <p>Three systems wake as the scroll deepens. The
+        <strong>copper wire</strong> (from VII) rings one branch join:
+        press <strong>B</strong> and click a pad to bend that join to
+        it instead — vigor flows the new way, a bend is not a cut,
+        and each tree grants only a few. The <strong>turning
+        season</strong> (from VIII) grows the sunniest pad every
+        fifth cut; the chip counts down to the turning. The
+        <strong>shallow roots</strong> (from IX) strain whenever an
+        ideal pad is trimmed; at zero health ideal pads refuse the
+        shears until you <strong>repot</strong> (<strong>R</strong>),
+        which restores the roots and costs a cut. X–XII combine all
+        three.</p>
     </details>
     <div id="settings" aria-label="Settings">
       <label><input type="checkbox" id="set-shake"> Screen shake</label>
       <label><input type="checkbox" id="set-flash"> Flashing &amp; bursts</label>
       <label class="vol">Volume <input type="range" id="set-volume" min="0" max="100" value="70"></label>
     </div>
-    <p class="colophon">Twelve trees open on the bench · wire, season and roots shown as signs, still sealed</p>
+    <p class="colophon">Twelve trees open on the bench · wire wakes in VII, season in VIII, roots in IX</p>
     <div class="scroll-roller bottom" aria-hidden="true"></div>
   </section>
 </div>
 
-<script type="module" src="game.js?v=0.3.0"></script>
+<script type="module" src="game.js?v=0.4.0"></script>
 </body>
 </html>
