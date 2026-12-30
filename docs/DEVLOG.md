@@ -1,5 +1,27 @@
 # Devlog — The Bonsai Master's Bench
 
+## v0.3.0 — M3, the full scroll of twelve (2026-12-31)
+
+The scroll unrolls to all twelve trees. VII The Wired Branch
+rests (8 pads, par 6, two crowns joined by one wired branch),
+VIII The Turning Season spikes (par 9), IX Roots in Shallow Clay
+settles (par 8, two forks and a thin bridge), X Wire and Weather
+climbs a zigzag cascade (par 10), XI The Repotting holds (par 9)
+and XII The Master's Tree closes the scroll at par 11. Every tree
+is solver-certified; over 2000 seeded trials random legal trimming
+wins 0.4% / 0.0% / 0.2% / 0.1% / 0.3% / 0.2% on VII–XII and greedy
+trim-the-fullest fails all six.
+
+- The sleeping systems now sign every later tree, each chip
+  saying plainly that it is a sign only and still sealed: copper
+  rings wound round a named join (the join is data now, per
+  tree), a low sun behind the crown, roots gripping the pot rim.
+  They wake in the next milestone.
+- Tall trees frame whole: the camera lifts its look target and
+  eases back as the apex rises, fixing the clipped apex seen on
+  VI. The twelve-entry scroll is compacted so settings stay
+  reachable.
+
 ## v0.2.0 — M2, six trees and sleeping signs (2026-12-31)
 
 The bench grows to six trees, sawtooth-paced after the
