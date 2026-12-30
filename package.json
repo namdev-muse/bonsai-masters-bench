@@ -1,6 +1,6 @@
 {
   "name": "bonsai-masters-bench",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
   "description": "The Bonsai Master's Bench — a 3D bonsai shaping puzzle. Trim a foliage pad and its neighbours drink the vigor; bring every pad to ideal before the cuts run out.",

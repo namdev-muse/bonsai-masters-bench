@@ -6,7 +6,7 @@
 <title>The Bonsai Master's Bench</title>
 <meta name="description" content="A 3D bonsai shaping puzzle. Trim a foliage pad and its neighbours drink the vigor — bring every pad to ideal before the cuts run out.">
 <link rel="icon" href="favicon.svg">
-<link rel="stylesheet" href="style.css?v=0.1.0">
+<link rel="stylesheet" href="style.css?v=0.2.0">
 <script type="importmap">
 { "imports": { "three": "https://unpkg.com/three@0.160.0/build/three.module.js" } }
 </script>
@@ -35,7 +35,7 @@
     <div id="legend" aria-label="Density legend">
       <span><i class="sw sparse"></i>sparse · cannot trim</span>
       <span><i class="sw ideal"></i>ideal</span>
-      <span><i class="sw over"></i>overgrown · absorbs</span>
+      <span><i class="sw over"></i>overgrown · gold tips · absorbs</span>
     </div>
     <div id="rule-chips"></div>
     <p id="hover-note" aria-hidden="true">&nbsp;</p>
@@ -121,11 +121,11 @@
       <label><input type="checkbox" id="set-flash"> Flashing &amp; bursts</label>
       <label class="vol">Volume <input type="range" id="set-volume" min="0" max="100" value="70"></label>
     </div>
-    <p class="colophon">Three trees open on the bench · wire, season and roots still sealed</p>
+    <p class="colophon">Six trees open on the bench · wire, season and roots still sealed</p>
     <div class="scroll-roller bottom" aria-hidden="true"></div>
   </section>
 </div>
 
-<script type="module" src="game.js?v=0.1.0"></script>
+<script type="module" src="game.js?v=0.2.0"></script>
 </body>
 </html>

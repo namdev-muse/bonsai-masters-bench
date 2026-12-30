@@ -1,4 +1,4 @@
-// The Bonsai Master's Bench v0.1.0 — Three.js bench scene.
+// The Bonsai Master's Bench v0.2.0 — Three.js bench scene.
 // Trim a foliage pad: it thins by one, each joined neighbour
 // grows by one. Pure rules live in physics.js; this file owns
 // rendering, input, sound and the hanging-scroll UI.
@@ -6,12 +6,12 @@ import * as THREE from 'three';
 import {
   VERSION, TREES, SEALED_TREES, DENSITY_NAMES, SYSTEMS, SYSTEM_WAKES,
   treeById, neighboursOf, createState, legalTrims, applyTrim,
-} from './physics.js?v=0.1.0';
+} from './physics.js?v=0.2.0';
 
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
 const UNLOCK = params.get('unlock') === '1';
-void UNLOCK; // trees I-III are open at M1; IV-XII are unbuilt
+void UNLOCK; // trees I-VI are open at M2; VII-XII are unbuilt
 
 function seeded(seed) {
   let s = seed >>> 0;
@@ -435,9 +435,9 @@ let focusRing = null;
 let hoverRing = null;
 const DENSITY_SCALE = [0.6, 1.0, 1.34];
 const DENSITY_COLORS = [
-  [0x9db877, 0xb3c48a], // sparse: pale new growth
-  [0x2e5d43, 0x3c7350], // ideal: ink-pine
-  [0x1d4030, 0x2a5740], // overgrown: deep shade
+  [0x9db877, 0xb3c48a, 0xc4d29a], // sparse: pale new growth
+  [0x2e5d43, 0x3c7350, 0x4a8560], // ideal: ink-pine
+  [0x17382a, 0x1f4a36, 0x9a8438], // overgrown: deep shade, gold tips
 ];
 
 function buildPotAndTrunk(tree) {
@@ -533,6 +533,9 @@ function makePad(tree, pad, index) {
   group.position.set(pad.x, pad.y, pad.z);
   const matA = new THREE.MeshStandardMaterial({ roughness: 0.95, flatShading: true });
   const matB = new THREE.MeshStandardMaterial({ roughness: 0.95, flatShading: true });
+  // outer-ring tips: gold-olive when overgrown, so overgrown reads
+  // at a glance against ideal ink-pine (M1 playtest caveat)
+  const matTip = new THREE.MeshStandardMaterial({ roughness: 0.9, flatShading: true });
   const rnd = seeded(1000 + tree.id * 101 + index * 17);
   const blobs = [];
   const layout = [
@@ -542,7 +545,7 @@ function makePad(tree, pad, index) {
   ];
   layout.forEach(([x, y, z, r], i) => {
     const blob = shadowed(new THREE.Mesh(
-      new THREE.IcosahedronGeometry(r, 1), i % 2 ? matB : matA));
+      new THREE.IcosahedronGeometry(r, 1), i >= 6 ? matTip : (i % 2 ? matB : matA)));
     blob.position.set(x + (rnd() - 0.5) * 0.08, y, z + (rnd() - 0.5) * 0.08);
     blob.scale.y = 0.52;
     blob.rotation.y = rnd() * Math.PI;
@@ -564,7 +567,7 @@ function makePad(tree, pad, index) {
     new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false, colorWrite: false }));
   hit.position.copy(group.position);
   hit.userData.padIndex = index;
-  return { group, blobs, matA, matB, hit, pips, targetScale: 1, pulse: 0, swayPhase: rnd() * 6.28 };
+  return { group, blobs, matA, matB, matTip, hit, pips, targetScale: 1, pulse: 0, flashT: 0, swayPhase: rnd() * 6.28 };
 }
 
 function disposeGroup(grp) {
@@ -609,10 +612,67 @@ function buildTree(tree) {
     pm.pips.forEach((pip) => treeGroup.add(pip));
     padMeshes.push(pm);
   });
+  buildSeedSigns(tree);
   // focus + hover rings (billboarded each frame)
   focusRing = new THREE.Mesh(new THREE.TorusGeometry(1.02, 0.035, 8, 40), MAT.vermilion);
   hoverRing = new THREE.Mesh(new THREE.TorusGeometry(1.14, 0.028, 8, 40), MAT.gold);
   treeGroup.add(focusRing, hoverRing);
+}
+
+// Inert depth-system signs (M2): each sign is owned by its system
+// and named in the HUD chip; none of them changes the rules yet.
+function buildSeedSigns(tree) {
+  if (!tree.seed) return;
+  for (const seed of tree.seed) {
+    if (seed.system === 'wire') {
+      // copper rings wound round one branch join: the bend the
+      // wire will one day make, previewed and inert
+      const join = tree.id === 5 ? [2, 5] : [5, 6];
+      const pa = tree.pads[join[0]], pb = tree.pads[join[1]];
+      const va = V3(pa.x, pa.y - 0.1, pa.z), vb = V3(pb.x, pb.y - 0.1, pb.z);
+      for (let i = 0; i < 4; i++) {
+        const ring = shadowed(new THREE.Mesh(
+          new THREE.TorusGeometry(0.17, 0.035, 8, 20), MAT.copper));
+        ring.position.copy(va.clone().lerp(vb, 0.32 + i * 0.12));
+        ring.position.y -= 0.1;
+        ring.lookAt(ring.position.clone().add(vb.clone().sub(va)));
+        treeGroup.add(ring);
+      }
+      // a loose copper tail curling off the join
+      const tail = shadowed(new THREE.Mesh(
+        new THREE.TorusGeometry(0.3, 0.03, 8, 24, Math.PI * 1.4), MAT.copper));
+      tail.position.copy(va.clone().lerp(vb, 0.55));
+      tail.position.y -= 0.42;
+      treeGroup.add(tail);
+    } else if (seed.system === 'seasons') {
+      // low sun disc behind the crown: the turning season, coming
+      const top = tree.pads.reduce((a, b) => (b.y > a.y ? b : a));
+      const sunDisc = new THREE.Mesh(new THREE.CircleGeometry(0.6, 32),
+        new THREE.MeshStandardMaterial({
+          color: 0xf2c063, emissive: 0xd98a2b, emissiveIntensity: 0.85,
+          transparent: true, opacity: 0.92,
+        }));
+      sunDisc.position.set(top.x + 3.0, top.y + 0.05, -2.6);
+      treeGroup.add(sunDisc);
+      const halo = new THREE.Mesh(new THREE.RingGeometry(0.68, 0.82, 32),
+        new THREE.MeshStandardMaterial({
+          color: 0xe8b45a, emissive: 0xc47f24, emissiveIntensity: 0.5,
+          transparent: true, opacity: 0.55, side: THREE.DoubleSide,
+        }));
+      halo.position.copy(sunDisc.position);
+      treeGroup.add(halo);
+    } else if (seed.system === 'roots') {
+      // thick roots gripping over the pot rim: shallow clay, coming
+      for (let i = 0; i < 4; i++) {
+        const ang = 0.5 + i * 1.45;
+        const inner = V3(-0.25 + Math.cos(ang) * 0.8, -0.3, Math.sin(ang) * 0.6);
+        const rim = V3(Math.cos(ang) * 2.45, -0.42, Math.sin(ang) * 1.85);
+        const down = V3(Math.cos(ang) * 2.62, -1.25, Math.sin(ang) * 1.98);
+        treeGroup.add(cylinderBetween(inner, rim, 0.17, MAT.bark, 7));
+        treeGroup.add(cylinderBetween(rim, down, 0.12, MAT.bark, 7));
+      }
+    }
+  }
 }
 
 function syncPadVisuals(state, snap = false) {
@@ -623,6 +683,7 @@ function syncPadVisuals(state, snap = false) {
     if (snap) pm.group.scale.setScalar(pm.targetScale);
     pm.matA.color.setHex(DENSITY_COLORS[d][0]);
     pm.matB.color.setHex(DENSITY_COLORS[d][1]);
+    pm.matTip.color.setHex(DENSITY_COLORS[d][2]);
     pm.blobs.forEach((blob) => {
       const outer = blob.userData.outer;
       const s = outer ? [0.25, 0.72, 1.15][d] : 1;
@@ -716,9 +777,20 @@ let hoverPad = -1;
 let endTimer = null;
 
 const SYSTEM_LABEL = { wire: 'Copper wire', seasons: 'Turning season', roots: 'Shallow roots' };
-function renderChips(el) {
+function renderChips(el, tree = null) {
   el.innerHTML = '';
+  const signed = new Set();
+  if (tree && tree.seed) {
+    for (const seed of tree.seed) {
+      signed.add(seed.system);
+      const chip = document.createElement('span');
+      chip.className = 'seed-chip sign';
+      chip.innerHTML = '<span class="q">◇</span>' + seed.sign;
+      el.appendChild(chip);
+    }
+  }
   for (const name of Object.keys(SYSTEMS)) {
+    if (signed.has(name)) continue;
     const chip = document.createElement('span');
     chip.className = 'seed-chip';
     chip.innerHTML = '<span class="q">?</span>' +
@@ -765,7 +837,7 @@ function refreshHud() {
     pip.className = 'pad-pip' + (d === 1 ? ' ideal' : d === 2 ? ' over' : '');
     pips.appendChild(pip);
   });
-  renderChips($('rule-chips'));
+  renderChips($('rule-chips'), tree);
   updateHoverNote();
 }
 function updateHoverNote() {
@@ -774,24 +846,27 @@ function updateHoverNote() {
   const i = hoverPad >= 0 ? hoverPad : focusPad;
   const { tree, state } = current;
   const fed = neighboursOf(tree, i).map((n) => tree.pads[n].name).join(', ');
-  note.textContent = tree.pads[i].name + ' — ' + DENSITY_NAMES[state.densities[i]] +
+  note.textContent = 'Pad ' + (i + 1) + ' · ' + tree.pads[i].name + ' — ' +
+    DENSITY_NAMES[state.densities[i]] +
     (state.densities[i] === 0
       ? ' · nothing to take'
-      : ' · a cut feeds ' + fed);
+      : ' · a cut feeds ' + fed + ' · key ' + (i + 1));
 }
 function highlightPreview() {
   padMeshes.forEach((pm) => {
+    if (pm.flashT > 0) return; // absorb flash owns the emissive
     pm.matA.emissive.setHex(0x000000);
     pm.matB.emissive.setHex(0x000000);
+    pm.matTip.emissive.setHex(0x000000);
   });
   edgeMeshes.forEach((e) => e.mat.color.setHex(0x7a5636));
   if (!current || mode !== 'playing') return;
   const i = hoverPad >= 0 ? hoverPad : focusPad;
   const pm = padMeshes[i];
-  if (pm) { pm.matA.emissive.setHex(0x2a1e08); pm.matB.emissive.setHex(0x2a1e08); }
+  if (pm && pm.flashT <= 0) { pm.matA.emissive.setHex(0x2a1e08); pm.matB.emissive.setHex(0x2a1e08); pm.matTip.emissive.setHex(0x2a1e08); }
   for (const n of neighboursOf(current.tree, i)) {
     const npm = padMeshes[n];
-    if (npm) { npm.matA.emissive.setHex(0x14301e); npm.matB.emissive.setHex(0x14301e); }
+    if (npm && npm.flashT <= 0) { npm.matA.emissive.setHex(0x14301e); npm.matB.emissive.setHex(0x14301e); npm.matTip.emissive.setHex(0x14301e); }
   }
   edgeMeshes.forEach((e) => {
     if (e.a === i || e.b === i) e.mat.color.setHex(0xc73e2c);
@@ -892,6 +967,7 @@ function tryTrim(i) {
     floater(padWorld(n), '+1', 'feed');
   }
   for (const n of result.absorbed) {
+    if (padMeshes[n]) { padMeshes[n].flashT = 0.85; padMeshes[n].pulse = 0.9; }
     floater(padWorld(n), 'absorbs', 'absorb');
   }
   syncPadVisuals(current.state);
@@ -1096,6 +1172,15 @@ function animate(now) {
   treeGroup.position.x = treeOffsetX;
   treeGroup.rotation.y = Math.sin(t * 0.16) * 0.035;
   padMeshes.forEach((pm, i) => {
+    if (pm.flashT > 0) {
+      pm.flashT -= dt;
+      const k = Math.max(0, pm.flashT / 0.85);
+      const glow = Math.floor(0x8a * k) << 16 | Math.floor(0x5f * k) << 8;
+      pm.matA.emissive.setHex(glow);
+      pm.matB.emissive.setHex(glow);
+      pm.matTip.emissive.setHex(glow);
+      if (pm.flashT <= 0) highlightPreview();
+    }
     pm.pulse = Math.max(0, pm.pulse - dt * 2.4);
     const target = pm.targetScale * (1 + pm.pulse * 0.13);
     const cur = pm.group.scale.x;

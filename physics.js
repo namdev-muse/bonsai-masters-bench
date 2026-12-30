@@ -1,4 +1,4 @@
-// The Bonsai Master's Bench v0.1.0 — pure simulation.
+// The Bonsai Master's Bench v0.2.0 — pure simulation.
 // No DOM, no rendering, no randomness: pad densities, the branch
 // graph, trimming, ranks and the exact solver live here so the
 // smoke and bot harnesses can certify every tree headlessly.
@@ -12,7 +12,7 @@
 // pad is ideal (1) inside the cut budget; par is the solver-
 // optimal number of cuts.
 
-export const VERSION = '0.1.0';
+export const VERSION = '0.2.0';
 
 export const DENSITY_NAMES = ['sparse', 'ideal', 'overgrown'];
 
@@ -74,7 +74,7 @@ export function repotHealth(health) {
   return Math.min(ROOT_HEALTH_MAX, health + REPOT_RESTORE);
 }
 
-// --- The three M1 trees. Pad positions are authored canopy
+// --- The six open trees (M1: I-III, M2: IV-VI). Pad positions are authored canopy
 // coordinates (x across, y up, z depth); edges are the branch
 // joins along which vigor redirects. Initial densities, pars and
 // budgets are solver-certified (tests/bot.js): the solver wins at
@@ -132,14 +132,75 @@ export const TREES = [
     edges: [[0, 1], [0, 2], [2, 3], [2, 4], [4, 5], [1, 6], [6, 7], [7, 8]],
     initial: [0, 0, 0, 1, 0, 1, 1, 2, 2],
   },
+  {
+    id: 4, roman: 'IV', name: 'The Cedar Bench',
+    sub: 'A windswept pine, resting · seven pads',
+    hint: 'A resting tree after the silhouette. The coiled copper wire on the bench is only a sign — it wakes in VII. Number keys trim a pad directly.',
+    budget: 10, par: 6,
+    seed: [{ system: 'wire', sign: 'Copper wire coiled on the bench — a sign only, it wakes in VII' }],
+    pads: [
+      { name: 'Heart pad', x: -0.1, y: 2.8, z: 0.3 },
+      { name: 'West shoulder', x: -1.7, y: 3.5, z: 0 },
+      { name: 'East shoulder', x: 1.5, y: 3.4, z: 0 },
+      { name: 'East crown', x: 2.4, y: 4.4, z: -0.15 },
+      { name: 'East tip', x: 3.3, y: 5.2, z: -0.3 },
+      { name: 'West crown', x: -2.6, y: 4.5, z: -0.1 },
+      { name: 'Windswept apex', x: -1.2, y: 5.5, z: -0.25 },
+    ],
+    edges: [[0, 1], [0, 2], [2, 3], [3, 4], [1, 5], [5, 6]],
+    initial: [0, 1, 0, 0, 1, 0, 2],
+  },
+  {
+    id: 5, roman: 'V', name: 'Copper Wire, Coiled',
+    sub: 'Two full crowns, one fork · nine pads',
+    hint: 'The spike: full crowns at both ends of the fork. Copper rings mark a join the wire will one day bend — today they change nothing.',
+    budget: 13, par: 9,
+    seed: [
+      { system: 'wire', sign: 'Copper rings on a branch join — a bend preview, still inert until VII' },
+      { system: 'seasons', sign: 'Low sun behind the crown — the season turns from VIII' },
+    ],
+    pads: [
+      { name: 'West skirt', x: -2.9, y: 2.9, z: 0.15 },
+      { name: 'West shoulder', x: -1.8, y: 3.6, z: 0 },
+      { name: 'Fork pad', x: -0.3, y: 4.0, z: 0 },
+      { name: 'East shoulder', x: 1.1, y: 4.5, z: -0.1 },
+      { name: 'East crown', x: 2.5, y: 5.1, z: -0.25 },
+      { name: 'North shoulder', x: -0.9, y: 5.0, z: -0.2 },
+      { name: 'North crown', x: -1.8, y: 5.7, z: -0.3 },
+      { name: 'North-west tip', x: -2.8, y: 6.15, z: -0.35 },
+      { name: 'Apex', x: -1.1, y: 6.35, z: -0.3 },
+    ],
+    edges: [[0, 1], [1, 2], [2, 3], [3, 4], [2, 5], [5, 6], [6, 7], [7, 8]],
+    initial: [2, 0, 0, 0, 2, 0, 0, 0, 1],
+  },
+  {
+    id: 6, roman: 'VI', name: 'Before the Turning',
+    sub: 'A sparse heart with three arms · nine pads',
+    hint: 'Three arms drink from one sparse heart — every cut near the heart feeds three pads at once. Roots grip the rim; they stir in IX.',
+    budget: 12, par: 8,
+    seed: [
+      { system: 'seasons', sign: 'Low sun behind the crown — the season turns from VIII' },
+      { system: 'roots', sign: 'Roots grip the pot rim — shallow roots stir in IX' },
+    ],
+    pads: [
+      { name: 'Heart pad', x: 0, y: 3.0, z: 0.3 },
+      { name: 'West shoulder', x: -1.8, y: 3.7, z: 0 },
+      { name: 'East shoulder', x: 1.7, y: 3.6, z: 0 },
+      { name: 'North shoulder', x: 0.2, y: 4.6, z: -0.2 },
+      { name: 'West crown', x: -2.9, y: 4.6, z: -0.15 },
+      { name: 'East crown', x: 2.9, y: 4.5, z: -0.15 },
+      { name: 'North crown', x: 0.9, y: 5.5, z: -0.3 },
+      { name: 'North-west tip', x: -0.6, y: 6.0, z: -0.35 },
+      { name: 'Apex', x: 0.7, y: 6.35, z: -0.3 },
+    ],
+    edges: [[0, 1], [0, 2], [0, 3], [1, 4], [2, 5], [3, 6], [6, 7], [7, 8]],
+    initial: [0, 1, 0, 0, 1, 2, 0, 0, 1],
+  },
 ];
 
-// Trees IV-XII are sealed entries on the scroll until their
-// milestones build them (M2: IV-VI, M3: VII-XII).
+// Trees VII-XII are sealed entries on the scroll until M3
+// builds them.
 export const SEALED_TREES = [
-  { id: 4, roman: 'IV', name: 'The Cedar Bench' },
-  { id: 5, roman: 'V', name: 'Copper Wire, Coiled' },
-  { id: 6, roman: 'VI', name: 'Before the Turning' },
   { id: 7, roman: 'VII', name: 'The Wired Branch' },
   { id: 8, roman: 'VIII', name: 'The Turning Season' },
   { id: 9, roman: 'IX', name: 'Roots in Shallow Clay' },
@@ -224,7 +285,7 @@ export function applyTrim(tree, state, pad) {
 }
 
 // Exact breadth-first solver over the density tuple (3^n states,
-// n <= 9 at M1). Returns { par, line } — a shortest trim sequence
+// n <= 9 so far). Returns { par, line } — a shortest trim sequence
 // to all-ideal — or null when unreachable. This certifies par;
 // it is never shown to the player (no oracle).
 export function solve(tree, fromDensities = tree.initial) {
