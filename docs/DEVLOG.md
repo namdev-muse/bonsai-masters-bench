@@ -1,5 +1,26 @@
 # Devlog — The Bonsai Master's Bench
 
+## v0.2.0 — M2, six trees and sleeping signs (2026-12-31)
+
+The bench grows to six trees, sawtooth-paced after the
+silhouette: IV The Cedar Bench rests (7 pads, par 6), V Copper
+Wire, Coiled spikes (9 pads, par 9, full crowns at both ends of
+the fork), VI Before the Turning settles (9 pads, par 8, three
+arms drinking from one sparse heart). All solver-certified;
+random legal trimming wins 0.5% / 0.8% / 0.4% over 2000 seeded
+trials and greedy trim-the-fullest fails all three.
+
+- The three sleeping systems now show as inert signs, each
+  owned and named in the HUD: copper rings wound round a branch
+  join on IV/V (the bend the wire will one day make), a low sun
+  disc behind the crown on V/VI (the turning season), thick
+  roots gripping over the pot rim on VI (shallow roots). None
+  of them changes a rule yet — they wake in VII/VIII/IX.
+- Readability from the M1 live playtest: overgrown pads now
+  carry gold-olive outer tips against ideal ink-pine, an
+  absorbing pad flashes gold as the vigor lands, and the hover
+  note names the pad number and its number key.
+
 ## v0.1.0 — M1 core (2026-12-30)
 
 First shears. The bench opens with three solver-certified trees and
