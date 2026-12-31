@@ -1,4 +1,4 @@
-// The Bonsai Master's Bench v0.5.0 — headless render check.
+// The Bonsai Master's Bench v1.0.0 — headless render check.
 // Captures menu / tree I / mid-shape / win / fail / tree III / VI /
 // VII / IX / XII / portrait / wide and asserts version, menu
 // entries, live system chips, settings, sparse denial, keyboard
@@ -15,7 +15,7 @@ const { page } = game;
 try {
   await game.goto('');
   const version = await page.evaluate(() => window.__bonsai.version);
-  check('hook version 0.5.0', version === '0.5.0', version);
+  check('hook version 1.0.0', version === '1.0.0', version);
   check('menu mode at boot', await page.evaluate(() => window.__bonsai.mode()) === 'menu');
   const menuText = await page.evaluate(() => document.getElementById('menu').innerText);
   check('menu title', menuText.includes('Bonsai'));
