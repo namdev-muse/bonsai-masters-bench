@@ -1,4 +1,4 @@
-// The Bonsai Master's Bench v0.5.0 — Three.js bench scene.
+// The Bonsai Master's Bench v1.0.0 — Three.js bench scene.
 // Trim a foliage pad: it thins by one, each joined neighbour
 // grows by one. Pure rules live in physics.js; this file owns
 // rendering, input, sound and the hanging-scroll UI.
@@ -9,7 +9,7 @@ import {
   SEASON_EVERY, ROOT_HEALTH_MAX, REPOT_RESTORE,
   treeById, neighboursOf, createState, legalTrims, applyTrim,
   applyWire, applyRepot, systemsOf, sunniestPads,
-} from './physics.js?v=0.5.0';
+} from './physics.js?v=1.0.0';
 
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);

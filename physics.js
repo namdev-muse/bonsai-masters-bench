@@ -1,4 +1,4 @@
-// The Bonsai Master's Bench v0.5.0 — pure simulation.
+// The Bonsai Master's Bench v1.0.0 — pure simulation.
 // No DOM, no rendering, no randomness: pad densities, the branch
 // graph, trimming, ranks and the exact solver live here so the
 // smoke and bot harnesses can certify every tree headlessly.
@@ -12,7 +12,7 @@
 // pad is ideal (1) inside the cut budget; par is the solver-
 // optimal number of cuts.
 
-export const VERSION = '0.5.0';
+export const VERSION = '1.0.0';
 
 export const DENSITY_NAMES = ['sparse', 'ideal', 'overgrown'];
 

@@ -99,13 +99,12 @@ npm run serve         # local server on port 8997
 
 ## Version
 
-v0.5.0 — M5: the PEAK graphics and menu pass — needle-textured
-pads with olive-gold tips instead of a gold cap, layered garden
-pines, one sun, crackle-glaze celadon with a maker's seal,
-image-based morning light, compact HUD scroll. M4 unsealed the
-depth systems (wire VII, season VIII, roots IX, combined
-X–XII, each load-bearing by solver ablation). See
-`docs/DEVLOG.md`.
+v1.0.0 — release. Twelve solver-certified trees, three depth
+systems (copper wire, turning season, shallow roots) each
+load-bearing by solver ablation, and the PEAK presentation pass:
+needle-textured pads, layered garden pines, crackle-glaze
+celadon, image-based morning light, hanging-scroll menu over
+the live bench. See `docs/DEVLOG.md`.
 
 MIT licensed. Built by Iggy for Nam under the GitHub account
 namdev-muse; game #77 in the rolling sprint series.
