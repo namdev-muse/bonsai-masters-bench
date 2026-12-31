@@ -1,5 +1,19 @@
 # Devlog — The Bonsai Master's Bench
 
+## v1.0.0 — release (2026-12-31)
+
+Release-only bump from the playtested v0.5.0 build — no gameplay,
+feel or UI changes. The sprint closes with all six milestones
+done: core trim-and-feed verb (M1), six trees (M2), the full
+scroll of twelve with a baseline scorecard (M3), the wire /
+season / roots depth systems unsealed and ablation-proven (M4),
+the PEAK graphics and menu pass (M5, visual scorecard average
+2.6, no category below 2), and this release gate (M6) after a
+final live playthrough of The Master's Tree. Random play wins
+at most 0.7% on any tree from II on (0.0–0.1% on VII–XII);
+greedy trim-the-fullest fails every tree; the solver line wins
+at par, rank S, on all twelve.
+
 ## v0.5.0 — M5, the PEAK pass (2026-12-31)
 
 No new rules; the bench itself is the work. Against the M3
